@@ -82,8 +82,8 @@ npm run build
 node scripts/check-pack.mjs
 ```
 
-On macOS run `swift test --package-path ios/NoteKit`. FFmpeg enables additional decoder checks. The test audio consists of 64 seconds of synthetic pink noise encoded with libopus. The Android tests run in a host Expo Gradle project. Simulators and fake transports cannot verify radio behavior on a physical recorder.
+On Linux, run `bash scripts/check-audio.sh` with Swift, jq and GNU coreutils to compare the muxer output with reference digests. The full Apple suite runs separately on main and pull requests. On macOS run `swift test --package-path ios/NoteKit`. FFmpeg enables additional decoder checks. The test audio consists of 64 seconds of synthetic pink noise encoded with libopus. The Android tests run in a host Expo Gradle project. Simulators and fake transports cannot verify radio behavior on a physical recorder.
 
-Maintainers publish by pushing a tag matching the package version, such as `v0.1.0`, from a tested main commit. GitHub Actions publishes the checked archive to GitHub Packages. The independent mirror workflow only fast-forwards main.
+Maintainers publish by pushing a tag matching the package version, such as `v0.1.1`, from a tested main commit. GitHub Actions publishes the checked archive to GitHub Packages. The independent mirror workflow only fast-forwards main.
 
 MIT licensed. This project is independent of Genspark.

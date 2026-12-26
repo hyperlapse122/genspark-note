@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'DeviceNote'
-  s.version = '0.1.0'
+  s.version = '0.1.1'
   s.summary = 'Expo bridge for the Genspark Note'
   s.homepage = 'https://github.com/hyperlapse122/genspark-note'
   s.license = { :type => 'MIT' }
@@ -26,5 +26,5 @@ Pod::Spec.new do |s|
   s.source_files = 'DeviceNoteModule.swift', 'CoreBluetoothTransport.swift',
                    'NoteCentral.swift', 'NoteWifi.swift', 'NoteSecrets.generated.swift'
   s.dependency 'ExpoModulesCore'
-  s.dependency 'NoteKit', '0.1.0'
+  s.dependency 'NoteKit', '0.1.1'
 end
