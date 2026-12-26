@@ -12,4 +12,27 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: swift test --package-path ios/NoteKit
+      - name: Install audio tools
+        run: |
+          brew install ffmpeg
+          ffmpeg -version
+          ffprobe -version
+      - name: Test pull requests without device credentials
+        if: github.event_name == 'pull_request'
+        run: swift test --package-path ios/NoteKit --skip vendorKeysBuildAValidPacket
+      - name: Run the full suite on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          NOTE_APP_KEY: ${{ secrets.NOTE_APP_KEY }}
+          NOTE_AUTH_AES_KEY_HEX: ${{ secrets.NOTE_AUTH_AES_KEY_HEX }}
+        run: |
+          set -euo pipefail
+          : "${NOTE_APP_KEY:?Missing NOTE_APP_KEY}" "${NOTE_AUTH_AES_KEY_HEX:?Missing NOTE_AUTH_AES_KEY_HEX}"
+          log="$RUNNER_TEMP/notekit.log"
+          swift test --package-path ios/NoteKit 2>&1 | tee "$log"
+          if grep -Ei 'Test .* skipped([:. ]|$)' "$log"; then
+            echo "::error::The full NoteKit suite must run without skips."
+            exit 1
+          fi
+          grep -F 'vendorKeysBuildAValidPacket() passed' "$log"

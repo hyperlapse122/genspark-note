@@ -186,12 +186,17 @@ struct AppKeyAuthTests {
             "NOTE_APP_KEY / NOTE_AUTH_AES_KEY_HEX not set."))
     func vendorKeysBuildAValidPacket() throws {
         let env = ProcessInfo.processInfo.environment
-        let credentials = try #require(
-            NoteCredentials(appKey: env["NOTE_APP_KEY"] ?? "", aesKeyHex: env["NOTE_AUTH_AES_KEY_HEX"] ?? ""))
-        let packet = try #require(AppKeyAuth.packet(credentials: credentials))
-        #expect(packet.count == 32)
-        #expect(!packet.contains(0x23))
-        #expect(AppKeyAuth.appKey(inPacket: packet, credentials: credentials) == credentials.appKey)
+        // Keep credentials and packet bytes out of assertion diagnostics.
+        guard let credentials = NoteCredentials(
+            appKey: env["NOTE_APP_KEY"] ?? "", aesKeyHex: env["NOTE_AUTH_AES_KEY_HEX"] ?? ""),
+            let packet = AppKeyAuth.packet(credentials: credentials)
+        else {
+            Issue.record("Could not build a packet with the supplied credentials")
+            return
+        }
+        let valid = packet.count == 32 && !packet.contains(0x23)
+            && AppKeyAuth.appKey(inPacket: packet, credentials: credentials) == credentials.appKey
+        #expect(valid)
     }
 }
 
