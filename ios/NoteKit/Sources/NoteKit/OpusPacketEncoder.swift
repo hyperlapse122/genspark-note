@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 
 public enum OpusEncodeError: Error, Equatable, Sendable {
     case unavailable
@@ -67,15 +68,15 @@ public final class OpusPacketEncoder {
 
     public func encode(_ buffer: AVAudioPCMBuffer) throws -> [Data] {
         guard buffer.format == inputFormat else { throw OpusEncodeError.failed("format") }
-        var supplied = false
+        // The converter may request input repeatedly. Hand off this block exactly once.
+        let pending = OSAllocatedUnfairLock(uncheckedState: Optional(buffer))
         return try run { _, status in
-            if supplied {
-                status.pointee = .noDataNow
-                return nil
+            let next = pending.withLockUnchecked { input in
+                defer { input = nil }
+                return input
             }
-            supplied = true
-            status.pointee = .haveData
-            return buffer
+            status.pointee = next == nil ? .noDataNow : .haveData
+            return next
         }
     }
 
