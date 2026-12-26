@@ -20,7 +20,7 @@ Install the desktop transport peers in your application. Linux uses BlueZ and Ne
 npm install @stoprocent/noble@2.8.0 dbus-next@0.10.2 koffi@3.5.1 --ignore-scripts
 ```
 
-The Linux D-Bus dependency includes an optional native socket module with outdated build dependencies. This SDK does not use file descriptor passing. Review your application's dependency audit and omit that optional module where your package manager supports it.
+The Linux D-Bus dependency includes an optional native socket module with outdated build dependencies. This SDK does not use file descriptor passing. Omit that optional module where your package manager supports it. Check your own lockfile with `npm audit`. The [development overrides](package.json) in this repository do not propagate to consumers.
 
 Save this example as `scan.mjs` and run `node scan.mjs`. Scanning does not require device credentials.
 
