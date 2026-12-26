@@ -28,6 +28,21 @@ jobs:
           trap 'rm -rf "$dir"' EXIT
           printf '%s\n' "$KEY" > "$dir/key"
           printf '%s\n' "$HOST_KEYS" > "$dir/known_hosts"
-          export GIT_SSH_COMMAND="ssh -i $dir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/known_hosts"
-          git push --quiet "$URL" HEAD:refs/heads/main 2>"$dir/error" || { echo 'Mirror push failed. Check connectivity, deploy key and branch protection.'; exit 1; }
-          test "$(git rev-parse HEAD)" = "$(git ls-remote "$URL" refs/heads/main 2>"$dir/error" | cut -f1)"
+          export GIT_SSH_COMMAND="ssh -o ConnectTimeout=10 -o ConnectionAttempts=3 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -i $dir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/known_hosts"
+          expected=$(git rev-parse HEAD)
+          for attempt in 1 2 3; do
+            if git push --quiet "$URL" HEAD:refs/heads/main 2>"$dir/error"; then
+              if remote=$(git ls-remote --exit-code "$URL" refs/heads/main 2>"$dir/error"); then
+                if [[ ${remote%%[[:space:]]*} == "$expected" ]]; then
+                  echo "Verified main at $expected"
+                  exit 0
+                fi
+                echo "Mirror reported a different commit."
+              else
+                echo "Could not read mirror main on attempt $attempt."
+              fi
+            else
+              echo "Fast-forward failed on attempt $attempt."
+            fi
+          done
+          exit 1

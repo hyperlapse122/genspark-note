@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'NoteKit'
-  s.version = '0.1.1'
+  s.version = '0.1.2'
   s.summary = 'Shared Genspark Note protocol and audio code'
   s.homepage = 'https://github.com/hyperlapse122/genspark-note'
   s.license = { :type => 'MIT' }
