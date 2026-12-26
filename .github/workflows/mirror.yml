@@ -1,0 +1,33 @@
+name: Mirror main
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: mirror-main
+jobs:
+  mirror:
+    if: github.ref == 'refs/heads/main' && github.repository == 'hyperlapse122/genspark-note'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fast-forward the mirror and compare commits
+        env:
+          KEY: ${{ secrets.MIRROR_KEY }}
+          HOST_KEYS: ${{ secrets.MIRROR_HOST_KEYS }}
+          URL: ${{ secrets.MIRROR_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$KEY" > "$dir/key"
+          printf '%s\n' "$HOST_KEYS" > "$dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $dir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/known_hosts"
+          git push --quiet "$URL" HEAD:refs/heads/main 2>"$dir/error" || { echo 'Mirror push failed. Check connectivity, deploy key and branch protection.'; exit 1; }
+          test "$(git rev-parse HEAD)" = "$(git ls-remote "$URL" refs/heads/main 2>"$dir/error" | cut -f1)"

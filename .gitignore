@@ -1,0 +1,8 @@
+/ios/NoteSecrets.generated.swift
+/android/build/
+/ios/NoteKit/.build/
+/ios/NoteKit/.swiftpm/
+node_modules/
+dist/
+*.tgz
+.env*

@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["DeviceNoteModule"],
+    "podspecPath": ["ios/DeviceNote.podspec", "ios/NoteKit.podspec"]
+  },
+  "android": {
+    "modules": ["expo.modules.devicenote.DeviceNoteModule"]
+  }
+}

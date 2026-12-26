@@ -1,0 +1,108 @@
+{
+  "sourceLanguage" : "ko",
+  "strings" : {
+    "기기를 등록하지 못했어요. 기기를 다시 검색해 주세요." : {
+      "comment" : "Shown when a Note rejects registration",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't register the device. Scan for it again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスを登録できませんでした。もう一度デバイスを検索してください。"
+          }
+        }
+      }
+    },
+    "녹음 끝부분을 저장하지 못했어요." : {
+      "comment" : "Shown when the last part of a recording could not be written as the recording stopped",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the end of the recording."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録音の最後の部分を保存できませんでした。"
+          }
+        }
+      }
+    },
+    "녹음을 변환하지 못해 멈췄어요." : {
+      "comment" : "Shown when audio could not be encoded to Opus and the recording stopped",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording stopped because the audio couldn't be converted."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声を変換できなかったため、録音を停止しました。"
+          }
+        }
+      }
+    },
+    "녹음을 저장하지 못해 멈췄어요." : {
+      "comment" : "Shown when audio could not be written to disk and the recording stopped",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording stopped because it couldn't be saved."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存できなかったため、録音を停止しました。"
+          }
+        }
+      }
+    },
+    "마이크를 다시 켜지 못했어요." : {
+      "comment" : "Shown when the microphone cannot be switched back on after an interruption or a route change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't turn the microphone back on."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マイクを再びオンにできませんでした。"
+          }
+        }
+      }
+    },
+    "연결이 끊어졌어요." : {
+      "comment" : "Why the Note device link ended when the transport gave no reason",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続が切れました。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

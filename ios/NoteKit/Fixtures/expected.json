@@ -1,0 +1,45 @@
+{
+  "packets": 3201,
+  "format": {
+    "channels": 1,
+    "sampleRate": 16000
+  },
+  "full": {
+    "bytes": 105427,
+    "sha256": "32cd78ff76896376a863bd4eee59371b1083a2376d5c779d2291d93d2b22f9bf"
+  },
+  "chunks": [
+    {
+      "plan": {
+        "firstPacket": 0,
+        "lastPacket": 999
+      },
+      "bytes": 33236,
+      "sha256": "dbfefedb0e9952484f32d4a6a73428d48c4b3498e8af74d4e14574b47eefa2fe"
+    },
+    {
+      "plan": {
+        "firstPacket": 1000,
+        "lastPacket": 1999
+      },
+      "bytes": 32951,
+      "sha256": "eb6c68cac19d434e14ba36feb19c2a33279dda3790aa74b5bb0a2ed546d0b9f3"
+    },
+    {
+      "plan": {
+        "firstPacket": 2000,
+        "lastPacket": 2999
+      },
+      "bytes": 32958,
+      "sha256": "1095210f27456587cb4973b80d6021ff73ecad4f921747475823b8cef23dbde3"
+    },
+    {
+      "plan": {
+        "firstPacket": 3000,
+        "lastPacket": 3200
+      },
+      "bytes": 6669,
+      "sha256": "895d18dfe3c7126e7f37fd213f324bbc8c82e3020eb7037f49effea22546fff0"
+    }
+  ]
+}
