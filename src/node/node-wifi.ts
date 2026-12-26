@@ -1,7 +1,7 @@
 // The Wi-Fi adapter for the computer this runs on.
 import { createWifiSwitcher, type NodeWifiNetwork, type WifiDriver } from "./wifi.js";
 
-async function driverFor(platform: NodeJS.Platform): Promise<WifiDriver> {
+async function driverFor(platform: string): Promise<WifiDriver> {
   // Loaded on demand, so that each OS loads only its own bindings.
   if (platform === "linux") return (await import("./wifi-linux.js")).linuxWifiDriver();
   if (platform === "win32") return (await import("./wifi-windows.js")).windowsWifiDriver();
@@ -15,7 +15,7 @@ export async function createWifiNetwork({
   platform = process.platform,
 }: {
   stateDir: string;
-  platform?: NodeJS.Platform;
+  platform?: string;
 }): Promise<NodeWifiNetwork> {
   return createWifiSwitcher(await driverFor(platform), stateDir);
 }

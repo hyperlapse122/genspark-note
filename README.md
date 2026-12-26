@@ -50,7 +50,7 @@ async function listFiles(transport, advertisement) {
 }
 ```
 
-Subscribe with `session.onEvent` before starting a recording. Call the returned function to unsubscribe. See the [session contract](src/node/contract.ts) for event payloads, download callbacks and cancellation. Fast downloads temporarily switch Wi-Fi networks. Handle network restoration failures in your application.
+Subscribe with `session.onEvent` before starting a recording. Call the returned function to unsubscribe. Read the [integration notes](PROTOCOL.md) and the [session contract](src/node/contract.ts) for event payloads, download callbacks and cancellation. Fast downloads temporarily switch Wi-Fi networks. Handle network restoration failures in your application.
 
 **Data loss warning.** `deleteStored` deletes a recording and `formatStorage` erases device storage. Back up recordings and require explicit confirmation before either operation. Treat audio, file names, addresses and Wi-Fi credentials as private.
 

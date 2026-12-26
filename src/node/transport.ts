@@ -56,7 +56,7 @@ async function loadNoble(binding: string): Promise<Noble> {
 }
 
 export async function createNoteTransport(
-  platform: NodeJS.Platform = process.platform,
+  platform: string = process.platform,
 ): Promise<NoteTransport> {
   if (platform !== "linux" && platform !== "win32" && platform !== "darwin") {
     throw new Error(`The Note is not supported on ${platform}.`);
