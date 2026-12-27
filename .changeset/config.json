@@ -1,7 +1,7 @@
 {
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@hyperlapse122/genspark-note", "@hyperlapse122/genspark-note-node", "@hyperlapse122/genspark-note-protocol"]],
+  "fixed": [["@hyperlapse122/genspark-note", "@hyperlapse122/genspark-note-node", "@hyperlapse122/genspark-note-protocol", "@hyperlapse122/genspark-note-lynx", "@hyperlapse122/genspark-note-web"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
