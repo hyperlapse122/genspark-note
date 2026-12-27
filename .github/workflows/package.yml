@@ -44,7 +44,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter example-lynx... build
       - run: ./gradlew :app:assembleDebug && unzip -l app/build/outputs/apk/debug/app-debug.apk assets/main.lynx.bundle
