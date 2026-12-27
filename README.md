@@ -1,6 +1,6 @@
 # Genspark SecondBrain Note
 
-An unofficial SDK for the Genspark SecondBrain Note recorder. Discover a recorder over Bluetooth LE, control recording, receive Opus packets, and import saved files over Bluetooth or Wi-Fi. The SDK has separate packages for Node.js, Expo, and the shared protocol. It does not include vendor credentials or a cloud service.
+An unofficial SDK for the Genspark SecondBrain Note recorder. Discover a recorder over Bluetooth LE, control recording, receive Opus packets, and import saved files over Bluetooth or Wi-Fi. The SDK has separate packages for Node.js, Expo, Lynx, Web Bluetooth, and the shared protocol. It does not include vendor credentials or a cloud service.
 
 ## Install
 
@@ -81,15 +81,21 @@ await deviceNote.stopScan();
 
 Install `@hyperlapse122/genspark-note-protocol` to use the shared [device types](packages/protocol/src/device.ts) from its `/device` export and [file identifiers](packages/protocol/src/sync.ts) from its `/sync` export without importing the Expo bridge. The Node.js package exports `/fake-note` and `/fake-wifi` for simulated transfers in tests. Install Vitest 4 to use the fake recorder.
 
-## Development
+## Lynx and Web Bluetooth
 
-The workspace contains three packages.
+Install `@hyperlapse122/genspark-note-lynx` for [Android and iOS Lynx hosts](packages/lynx/README.md), or `@hyperlapse122/genspark-note-web` for [supported browsers](packages/web/README.md). Both packages use the shared Note session for recording controls, live Opus packets and Bluetooth file downloads. Real connections require authorized Note credentials. The browser chooser also needs the recorder's manufacturer data from a BLE scan or device inventory.
+
+Run the [native Lynx example](apps/example-lynx/README.md) or build the browser example with `pnpm --filter example-web... build` and start `pnpm --filter example-web dev`. Both examples have a mock recorder.
+
+## Development
 
 | Directory | Package | Contents |
 | --- | --- | --- |
 | `packages/react-native` | `@hyperlapse122/genspark-note` | Expo module and iOS and Android sources |
 | `packages/node` | `@hyperlapse122/genspark-note-node` | Node.js session, transports, and test fakes |
-| `packages/protocol` | `@hyperlapse122/genspark-note-protocol` | Shared types, wire codec, and transfer utilities |
+| `packages/protocol` | `@hyperlapse122/genspark-note-protocol` | Shared types, wire codec, session, and portable fake |
+| `packages/lynx` | `@hyperlapse122/genspark-note-lynx` | Lynx transport and native Bluetooth bridges |
+| `packages/web` | `@hyperlapse122/genspark-note-web` | Browser chooser and Web Bluetooth transport |
 
 Use Node.js 24 and pnpm 12.31.0. Run these commands from the repository root.
 
@@ -106,6 +112,6 @@ On Linux, run `bash scripts/check-audio.sh` with Swift, jq and GNU coreutils to 
 
 Run `pnpm --filter example-core start` to decode a sample advertisement. The headless Expo example logs the native recorder state on launch. Build and install it with `pnpm --filter example-react-native exec expo run:ios` or `pnpm --filter example-react-native exec expo run:android`. The screen stays blank. Read the result in the Metro console. On subsequent runs, start Metro with `pnpm --filter example-react-native start`.
 
-Run `pnpm changeset` to describe a release and `pnpm changeset version` to advance all three packages together. Maintainers publish by pushing a tag matching the workspace package versions, from a tested main commit. GitHub Actions publishes the checked archives to GitHub Packages. The independent mirror workflow only fast-forwards main.
+Run `pnpm changeset` to describe a release and `pnpm changeset version` to advance all five packages together. Maintainers publish by pushing a tag matching the workspace package versions, from a tested main commit. GitHub Actions publishes the checked archives to GitHub Packages. The independent mirror workflow only fast-forwards main.
 
-MIT licensed. This project is independent of Genspark.
+MIT licensed, with Apache-2.0 attribution for the adapted Lynx native code. This project is independent of Genspark.

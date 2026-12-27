@@ -1,0 +1,6 @@
+The Android and iOS bridge sources in this package are adapted from plaud
+(https://github.com/hyperlapse122/plaud), commit
+b64928a46e29e4309b1842a2d84154bb10345791. Copyright 2026 plaud contributors.
+Those sources are distributed under Apache License 2.0 (LICENSE-APACHE).
+Changes adapt the bridge to Genspark SecondBrain Note advertisements and GATT,
+and add runtime support for the Note's existing authenticated session.

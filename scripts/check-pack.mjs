@@ -9,7 +9,7 @@ mkdirSync(output, { recursive: true });
 const archives = [];
 const sdk = "@hyperlapse122/genspark-note";
 const version = JSON.parse(readFileSync("packages/react-native/package.json")).version;
-for (const folder of ["protocol", "node", "react-native"]) {
+for (const folder of ["protocol", "node", "react-native", "lynx", "web"]) {
   const cwd = resolve("packages", folder);
   const name = JSON.parse(readFileSync(join(cwd, "package.json"))).name;
   execFileSync("pnpm", ["pack", "--pack-destination", output], { cwd });
@@ -17,12 +17,14 @@ for (const folder of ["protocol", "node", "react-native"]) {
   const manifest = JSON.parse(execFileSync("tar", ["-xOf", archive, "package/package.json"]));
   assert.equal(manifest.name, name);
   assert.equal(manifest.version, version);
-  for (const dependency of Object.values(manifest.dependencies ?? {})) assert.equal(dependency, version);
+  for (const [name, dependency] of Object.entries(manifest.dependencies ?? {})) {
+    if (name.startsWith(sdk)) assert.equal(dependency, version);
+  }
   const paths = new Set(execFileSync("tar", ["-tf", archive], { encoding: "utf8" })
     .trim().split("\n").map(path => path.replace(/^package\//, "")));
   for (const path of paths) {
     assert(!path.includes("NoteSecrets.generated"), path);
-    assert.match(path, /^(LICENSE|README\.md|package\.json|expo-module\.config\.json|dist\/(node\/)?[\w-]+(\.js|\.d\.ts)|android\/(build\.gradle|src\/main\/(AndroidManifest\.xml|java\/expo\/modules\/devicenote\/\w+\.kt))|ios\/(DeviceNote\.podspec|NoteKit\.podspec|\w+\.swift|NoteKit\/Sources\/NoteKit\/\w+\.(swift|xcstrings)))$/);
+    assert.match(path, /^(LICENSE|README\.md|NOTICE|LICENSE-APACHE|NoteBle\.podspec|package\.json|expo-module\.config\.json|dist\/(node\/)?[\w-]+(\.js|\.d\.ts)|android\/(build\.gradle|src\/main\/(AndroidManifest\.xml|java\/dev\/h82\/note\/lynx\/\w+\.java|java\/expo\/modules\/devicenote\/\w+\.kt))|ios\/(DeviceNote\.podspec|NoteKit\.podspec|\w+\.(swift|m|h)|NoteKit\/Sources\/NoteKit\/\w+\.(swift|xcstrings)))$/);
   }
   for (const target of Object.values(manifest.exports).flatMap(Object.values)) {
     assert(paths.has(target.slice(2)), target);
@@ -31,6 +33,13 @@ for (const folder of ["protocol", "node", "react-native"]) {
   if (name === sdk) {
     for (const path of ["expo-module.config.json", "ios/DeviceNote.podspec",
       "ios/NoteKit.podspec", "android/src/main/AndroidManifest.xml"]) assert(paths.has(path), path);
+  }
+  if (name === `${sdk}-lynx`) {
+    for (const path of [
+      "NOTICE", "LICENSE-APACHE", "NoteBle.podspec", "ios/NoteBle.m",
+      "android/src/main/java/dev/h82/note/lynx/NoteBleModule.java",
+      "android/src/main/AndroidManifest.xml",
+    ]) assert(paths.has(path), path);
   }
   archives.push(archive);
   console.log(name, version, paths.size, "files");
@@ -62,8 +71,16 @@ try {
     import { FakeAp } from "${sdk}/fake-wifi";
     import * as protocol from "${sdk}-protocol";
     import * as node from "${sdk}-node";
+    import { createLynxNoteTransport, installLynxRuntime } from "${sdk}-lynx";
+    import { createNoteSession as webSession, createWebNoteTransport } from "${sdk}-web";
+    import { createFakeNoteTransport } from "${sdk}-protocol/fake-note";
     import "${sdk}/device";
     assert.equal(createNoteSession, node.createNoteSession);
+    assert.equal(createNoteSession, webSession);
+    assert.equal(createWebNoteTransport().adapter(), "missing");
+    assert.equal(typeof createLynxNoteTransport, "function");
+    assert.equal(createFakeNoteTransport().adapter(), "on");
+    installLynxRuntime();
     assert.equal(noteRequestId, protocol.noteRequestId);
     assert.equal(typeof FakeAp, "function");
     assert.equal(crc32(Buffer.from("123456789")), 0xcbf43926);

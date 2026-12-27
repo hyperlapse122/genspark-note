@@ -43,6 +43,14 @@
     "./wifi-transfer": {
       "types": "./dist/wifi-transfer.d.ts",
       "default": "./dist/wifi-transfer.js"
+    },
+    "./session": {
+      "types": "./dist/session.d.ts",
+      "default": "./dist/session.js"
+    },
+    "./fake-note": {
+      "types": "./dist/fake-note.d.ts",
+      "default": "./dist/fake-note.js"
     }
   }
 }
