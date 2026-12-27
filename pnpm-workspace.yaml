@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+overrides:
+  dbus-next>xml2js: 0.6.2
+  usocket>node-gyp: ^12.0.0
+  '@expo/fingerprint>minimatch': ^11.0.27
+  tar: ^8.2.1
+allowBuilds:
+  '@stoprocent/noble': false
+  koffi: false
+  fsevents: false
+  '@serialport/bindings-cpp': false
+  '@stoprocent/bluetooth-hci-socket': false
+  usb: false
+  usocket: false

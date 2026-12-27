@@ -1,0 +1,72 @@
+{
+  "name": "@hyperlapse122/genspark-note",
+  "version": "0.1.3",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./sync": {
+      "types": "./dist/sync.d.ts",
+      "default": "./dist/sync.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./fake-note": {
+      "types": "./dist/fake-note.d.ts",
+      "default": "./dist/fake-note.js"
+    },
+    "./fake-wifi": {
+      "types": "./dist/fake-wifi.d.ts",
+      "default": "./dist/fake-wifi.js"
+    },
+    "./device": {
+      "types": "./dist/device.d.ts",
+      "default": "./dist/device.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "description": "Unofficial Genspark SecondBrain Note SDK for Node.js and Expo",
+  "license": "MIT",
+  "repository": "git+https://github.com/hyperlapse122/genspark-note.git",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "dist",
+    "android/build.gradle",
+    "android/src/main",
+    "ios/*.podspec",
+    "ios/*.swift",
+    "!ios/NoteSecrets.generated.swift",
+    "ios/NoteKit/Sources/NoteKit",
+    "expo-module.config.json"
+  ],
+  "dependencies": {
+    "@hyperlapse122/genspark-note-protocol": "workspace:*",
+    "@hyperlapse122/genspark-note-node": "workspace:*"
+  },
+  "peerDependencies": {
+    "expo": ">=58",
+    "react-native": ">=0.86"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "expo": "^58.0.0",
+    "react-native": "0.88.2"
+  }
+}

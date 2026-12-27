@@ -1,16 +1,73 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
-const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-const [archive] = JSON.parse(execFileSync("npm", ["pack", "--json"], { encoding: "utf8" }));
-const paths = new Set(archive.files.map(file => file.path));
-for (const path of paths) {
-  assert.match(path, /^(LICENSE|README\.md|package\.json|expo-module\.config\.json|dist\/(node\/)?[\w-]+(\.js|\.d\.ts)|android\/(build\.gradle|src\/main\/(AndroidManifest\.xml|java\/expo\/modules\/devicenote\/\w+\.kt))|ios\/(DeviceNote\.podspec|NoteKit\.podspec|\w+\.swift|NoteKit\/Sources\/NoteKit\/\w+\.(swift|xcstrings)))$/);
+const output = resolve("artifacts");
+mkdirSync(output, { recursive: true });
+const archives = [];
+const sdk = "@hyperlapse122/genspark-note";
+const version = JSON.parse(readFileSync("packages/react-native/package.json")).version;
+for (const folder of ["protocol", "node", "react-native"]) {
+  const cwd = resolve("packages", folder);
+  const name = JSON.parse(readFileSync(join(cwd, "package.json"))).name;
+  execFileSync("pnpm", ["pack", "--pack-destination", output], { cwd });
+  const archive = join(output, name.slice(1).replace("/", "-") + "-" + version + ".tgz");
+  const manifest = JSON.parse(execFileSync("tar", ["-xOf", archive, "package/package.json"]));
+  assert.equal(manifest.name, name);
+  assert.equal(manifest.version, version);
+  for (const dependency of Object.values(manifest.dependencies ?? {})) assert.equal(dependency, version);
+  const paths = new Set(execFileSync("tar", ["-tf", archive], { encoding: "utf8" })
+    .trim().split("\n").map(path => path.replace(/^package\//, "")));
+  for (const path of paths) {
+    assert(!path.includes("NoteSecrets.generated"), path);
+    assert.match(path, /^(LICENSE|README\.md|package\.json|expo-module\.config\.json|dist\/(node\/)?[\w-]+(\.js|\.d\.ts)|android\/(build\.gradle|src\/main\/(AndroidManifest\.xml|java\/expo\/modules\/devicenote\/\w+\.kt))|ios\/(DeviceNote\.podspec|NoteKit\.podspec|\w+\.swift|NoteKit\/Sources\/NoteKit\/\w+\.(swift|xcstrings)))$/);
+  }
+  for (const target of Object.values(manifest.exports).flatMap(Object.values)) {
+    assert(paths.has(target.slice(2)), target);
+  }
+  for (const path of ["LICENSE", "README.md"]) assert(paths.has(path), path);
+  if (name === sdk) {
+    for (const path of ["expo-module.config.json", "ios/DeviceNote.podspec",
+      "ios/NoteKit.podspec", "android/src/main/AndroidManifest.xml"]) assert(paths.has(path), path);
+  }
+  archives.push(archive);
+  console.log(name, version, paths.size, "files");
 }
-for (const target of Object.values(manifest.exports).flatMap(Object.values)) {
-  assert(paths.has(target.slice(2)), target);
+
+const cwd = mkdtempSync(join(tmpdir(), "note-consumer-"));
+try {
+  writeFileSync(join(cwd, "package.json"), '{"private":true,"type":"module"}');
+  execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", ...archives], { cwd });
+  symlinkSync(resolve("node_modules/vitest"), join(cwd, "node_modules/vitest"), "junction");
+  mkdirSync(join(cwd, "node_modules/expo"));
+  writeFileSync(join(cwd, "node_modules/expo/index.js"),
+    "exports.requireNativeModule = name => ({ getState: async () => name });");
+  writeFileSync(join(cwd, "consumer.test.mjs"), `
+    import { expect, test } from "vitest";
+    import deviceNote, { deviceNote as named } from "${sdk}";
+    import { FakeNote } from "${sdk}/fake-note";
+    test("Expo bridge and test transport", async () => {
+      expect(deviceNote).toBe(named);
+      expect(await deviceNote.getState()).toBe("DeviceNote");
+      expect(new FakeNote().link().write).toBeTypeOf("function");
+    });
+  `);
+  execFileSync(process.execPath, [resolve("node_modules/vitest/vitest.mjs"), "run"], { cwd, stdio: "inherit" });
+  execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    import { crc32, createNoteSession } from "${sdk}/node";
+    import { noteRequestId } from "${sdk}/sync";
+    import { FakeAp } from "${sdk}/fake-wifi";
+    import * as protocol from "${sdk}-protocol";
+    import * as node from "${sdk}-node";
+    import "${sdk}/device";
+    assert.equal(createNoteSession, node.createNoteSession);
+    assert.equal(noteRequestId, protocol.noteRequestId);
+    assert.equal(typeof FakeAp, "function");
+    assert.equal(crc32(Buffer.from("123456789")), 0xcbf43926);
+  `], { cwd, stdio: "inherit" });
+} finally {
+  rmSync(cwd, { recursive: true, force: true });
 }
-for (const path of ["LICENSE", "README.md", "expo-module.config.json", "ios/DeviceNote.podspec",
-  "ios/NoteKit.podspec", "android/src/main/AndroidManifest.xml"]) assert(paths.has(path), path);
-console.log(archive.filename, paths.size, "files", archive.integrity);

@@ -19,7 +19,7 @@ jobs:
           ffprobe -version
       - name: Test pull requests without device credentials
         if: github.event_name == 'pull_request'
-        run: swift test --package-path ios/NoteKit --skip vendorKeysBuildAValidPacket
+        run: swift test --package-path packages/react-native/ios/NoteKit --skip vendorKeysBuildAValidPacket
       - name: Run the full suite on main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           : "${NOTE_APP_KEY:?Missing NOTE_APP_KEY}" "${NOTE_AUTH_AES_KEY_HEX:?Missing NOTE_AUTH_AES_KEY_HEX}"
           log="$RUNNER_TEMP/notekit.log"
-          swift test --package-path ios/NoteKit 2>&1 | tee "$log"
+          swift test --package-path packages/react-native/ios/NoteKit 2>&1 | tee "$log"
           if grep -Ei 'Test .* skipped([:. ]|$)' "$log"; then
             echo "::error::The full NoteKit suite must run without skips."
             exit 1

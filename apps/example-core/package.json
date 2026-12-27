@@ -1,0 +1,7 @@
+{
+  "name": "example-core",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node index.ts", "typecheck": "tsc" },
+  "dependencies": { "@hyperlapse122/genspark-note-protocol": "workspace:*" }
+}
