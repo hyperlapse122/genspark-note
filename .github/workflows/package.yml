@@ -13,19 +13,22 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: npm ci --ignore-scripts
-      - run: npm run typecheck
-      - run: npm test
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
       - run: bash scripts/check-audio.sh
-      - run: npm run build
-      - run: node scripts/check-pack.mjs
+      - run: pnpm --filter example-react-native exec expo export --platform ios --platform android
+      - run: pnpm check:pack
       - uses: actions/upload-artifact@v7
         with:
           name: package
-          path: '*.tgz'
+          path: 'artifacts/*.tgz'
           if-no-files-found: error
   publish:
     needs: check
@@ -43,8 +46,15 @@ jobs:
           node-version: 24
           registry-url: https://npm.pkg.github.com
       - run: |
-          version=$(tar -xOf *.tgz package/package.json | jq -r .version)
-          test "$GITHUB_REF_NAME" = "v$version"
-          npm publish *.tgz --ignore-scripts
+          version="${GITHUB_REF_NAME#v}"
+          packages=(genspark-note-protocol genspark-note-node genspark-note)
+          for package in "${packages[@]}"; do
+            archive="hyperlapse122-$package-$version.tgz"
+            tar -xOf "$archive" package/package.json |
+              jq -e --arg name "@hyperlapse122/$package" --arg version "$version" '.name == $name and .version == $version'
+          done
+          for package in "${packages[@]}"; do
+            npm publish "hyperlapse122-$package-$version.tgz" --ignore-scripts
+          done
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

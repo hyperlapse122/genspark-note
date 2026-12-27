@@ -1,8 +1,11 @@
-/ios/NoteSecrets.generated.swift
-/android/build/
-/ios/NoteKit/.build/
-/ios/NoteKit/.swiftpm/
+/packages/react-native/ios/NoteSecrets.generated.swift
+/packages/react-native/android/build/
+/packages/react-native/ios/NoteKit/.build/
+/packages/react-native/ios/NoteKit/.swiftpm/
 node_modules/
 dist/
 *.tgz
 .env*
+.expo/
+/apps/example-react-native/ios/
+/apps/example-react-native/android/
