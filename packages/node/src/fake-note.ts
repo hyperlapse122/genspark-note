@@ -1,8 +1,6 @@
 // A scripted Note behind a fake transport, and a clock that waits for Web Crypto.
 import { vi } from "vitest";
 import type {
-  Advertisement,
-  LinkClosed,
   NoteEvent,
   NoteTransport,
   Unfinished,

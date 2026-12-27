@@ -4,15 +4,17 @@ import type { NoteQuality, RecordingOrigin } from "./device.js";
 import type {
   Advertisement,
   ConnectOptions,
-  CreateNoteSession,
   FastDownloadOptions,
   NoteEvent,
   NoteLink,
   NoteSession,
+  NoteTransport,
+  NoteKeys,
   Unfinished,
 } from "./contract.js";
 import {
   APPKEY_FRAME_BYTES,
+  type NoteCrypto,
   assertKeys,
   bindCommand,
   cancelTransferCommand,
@@ -175,7 +177,7 @@ function openWire(link: NoteLink) {
   };
 }
 
-export const createNoteSession: CreateNoteSession = (transport, keys): NoteSession => {
+export const createNoteSession = (transport: NoteTransport, keys: NoteKeys, crypto?: NoteCrypto): NoteSession => {
   assertKeys(keys);
   const listeners = new Set<(event: NoteEvent) => void>();
   const emit = (event: NoteEvent) => {
@@ -495,7 +497,7 @@ export const createNoteSession: CreateNoteSession = (transport, keys): NoteSessi
     try {
       if (stop.aborted) throw new Error("Disconnected.");
       if (link.maxWrite < APPKEY_FRAME_BYTES) throw new NoteError("incompatible");
-      const frames = await handshake(target, keys, Math.floor(Date.now() / 1000));
+      const frames = await handshake(target, keys, Math.floor(Date.now() / 1000), crypto);
       if (stop.aborted) throw new Error("Disconnected.");
       const current = openWire(link);
       current.needsBind = bind && target.bound === false;

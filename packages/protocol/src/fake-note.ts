@@ -32,6 +32,7 @@ export class ScriptedNote<Frame extends Uint8Array> {
   speaks = true;
   /** Still recording, so audio flows before the handshake is through. */
   streaming = false;
+  live = false;
   maxWrite = 514;
   /** The name the Note gives the file it records into. */
   file: string | null = "take.raw";
@@ -119,7 +120,8 @@ export class ScriptedNote<Frame extends Uint8Array> {
     if (name !== "record" || this.deaf-- > 0) return;
     const named = action !== "0" && this.file ? `7#${this.file}#` : "";
     this.#reply(`*DEV#record#${action}#0#1084752896#1#0#${named}`);
-    if (this.speaks && (action === "1" || action === "3")) enqueue(() => this.audio());
+    this.live = this.speaks && (action === "1" || action === "3");
+    if (this.live) enqueue(() => this.audio());
   }
 
   /** The list as the real firmware writes it: `crc` as text, and a wrong `frame_size`. */
@@ -198,9 +200,15 @@ export function createFakeNoteTransport(files = new Map<string, Uint8Array>()): 
       stop.throwIfAborted();
       const note = new FakeNote();
       note.stored = files;
+      const stream = setInterval(() => {
+        if (note.live) note.audio();
+      }, 20);
       const close = () => note.drop("local");
       stop.addEventListener("abort", close, { once: true });
-      void note.closed.then(() => stop.removeEventListener("abort", close));
+      void note.closed.then(() => {
+        clearInterval(stream);
+        stop.removeEventListener("abort", close);
+      });
       return note.link();
     },
   };
