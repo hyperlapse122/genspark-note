@@ -75,7 +75,7 @@ Control the recorder over HTTP with the same token.
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:47821/status
-curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:47821/events?since=0
+curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:47821/events?since=0"
 curl -H "Authorization: Bearer $TOKEN" -d '{"press":"start"}' http://127.0.0.1:47821/control
 ```
 

@@ -52,7 +52,7 @@ export type EmulatorOptions = {
   /** Whether the Note is bound to an account. Defaults to true. */
   bound?: boolean;
   battery?: number;
-  /** The ATT MTU of a connection, from 48 to 517. */
+  /** The ATT MTU of a connection, from 100 to 517. The Wi-Fi reply has to fit one notification. */
   mtu?: number;
   capacityKB?: number;
   recordings?: StoredRecording[];
@@ -151,7 +151,7 @@ export class NoteEmulator {
     } = options;
     assertKeys(keys);
     if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(address)) throw new Error("Invalid Note address.");
-    if (!Number.isInteger(mtu) || mtu < 48 || mtu > 517) throw new Error("The MTU must be 48 to 517.");
+    if (!Number.isInteger(mtu) || mtu < 100 || mtu > 517) throw new Error("The MTU must be 100 to 517.");
     for (const size of [capacityKB, blePacketBytes, wifiPacketBytes]) {
       if (!Number.isSafeInteger(size) || size < 1) throw new Error("Sizes must be positive integers.");
     }

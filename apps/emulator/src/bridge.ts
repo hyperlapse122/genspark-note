@@ -39,8 +39,8 @@ export async function startNoteBridge(
   const allowed = (request: IncomingMessage) => {
     const given =
       /^Bearer (.+)$/.exec(request.headers.authorization ?? "")?.[1] ??
-      new URL(request.url ?? "/", "http://note").searchParams.get("token");
-    return given !== null && timingSafeEqual(digest(given), secret);
+      addressOf(request)?.searchParams.get("token");
+    return typeof given === "string" && timingSafeEqual(digest(given), secret);
   };
 
   const http = createServer((request, response) => {
@@ -52,7 +52,10 @@ export async function startNoteBridge(
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE });
   http.on("upgrade", (request, socket, head) => {
     if (!allowed(request)) {
-      socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      socket.on("error", () => socket.destroy());
+      const answer = "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
+      // A client that keeps its side open must not hold up `close`.
+      socket.end(answer, () => socket.destroy());
       return;
     }
     sockets.handleUpgrade(request, socket, head, (client) => serve(note, client));
@@ -82,6 +85,9 @@ export async function startNoteBridge(
   };
 }
 
+/** Null for a request target that is no URL, such as `//`. */
+const addressOf = (request: IncomingMessage) => URL.parse(request.url ?? "/", "http://note");
+
 const digest = (text: string) => createHash("sha256").update(text).digest();
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -97,7 +103,8 @@ async function control(
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const url = new URL(request.url ?? "/", "http://note");
+  const url = addressOf(request);
+  if (!url) throw new Error("The address is unreadable.");
   const route = `${request.method} ${url.pathname}`;
   if (route === "GET /status") return reply(response, 200, note.snapshot());
   if (route === "GET /events") {

@@ -1,3 +1,4 @@
+import { connect } from "node:net";
 import type { NoteEvent, NoteTransport } from "@hyperlapse122/genspark-note-protocol/contract";
 import { KEYS } from "@hyperlapse122/genspark-note-protocol/fake-note";
 import { storedPackets } from "@hyperlapse122/genspark-note-protocol/storage";
@@ -130,7 +131,7 @@ describe("the SDK", () => {
     });
 
     it("downloads over Wi-Fi, and returns to Bluetooth", async () => {
-      const { note, session, seen } = await connected({ recordings });
+      const { note, session, seen } = await connected({ recordings, mtu: 100 });
       const parts: Uint8Array[] = [];
       await session.downloadFast("second.raw", {
         network: emulatorNetwork,
@@ -241,6 +242,31 @@ describe("the bridge", () => {
     expect((await fetch(new URL("status", bridge.controlUrl))).status).toBe(401);
     const transport = createBridgeTransport({ url: bridge.url, token: "wrong" });
     await expect(discover(transport)).rejects.toThrow("Could not reach");
+  });
+
+  it("survives requests without a token that are malformed, reset or left open", async () => {
+    const { bridge, call } = await served();
+    const { hostname, port } = new URL(bridge.url);
+    const upgrade = "Connection: Upgrade\r\nUpgrade: websocket\r\n";
+    const send = (target: string, headers: string) => {
+      const socket = connect({ host: hostname, port: Number(port), allowHalfOpen: true });
+      cleanups.push(() => socket.destroy());
+      socket.on("error", () => {});
+      socket.write(`GET ${target} HTTP/1.1\r\nHost: note\r\n${headers}\r\n`);
+      return socket;
+    };
+    const answer = (socket: ReturnType<typeof send>) =>
+      new Promise<string>((resolve) => socket.once("data", (data) => resolve(String(data))));
+    expect(await answer(send("//", ""))).toContain("401");
+    expect(await answer(send("//", upgrade))).toContain("401");
+    for (let i = 0; i < 20; i++) {
+      const socket = send("/", upgrade);
+      await new Promise((resolve) => socket.once("connect", resolve));
+      socket.resetAndDestroy();
+    }
+    expect((await call("status")).status).toBe(200);
+    await answer(send("/", upgrade));
+    await bridge.close();
   });
 
   it("presses the button and reports what happened", async () => {
