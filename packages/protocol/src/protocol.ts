@@ -20,7 +20,7 @@ export class NoteError extends Error {
 }
 
 const HASH = 0x23;
-const encode = (text: string) => new TextEncoder().encode(text);
+const encoder = new TextEncoder();
 const latin1 = (bytes: Uint8Array) => String.fromCharCode(...bytes);
 
 /** `manufacturerData` starts with the two company id bytes, as noble and CoreBluetooth hand it over. */
@@ -66,7 +66,7 @@ export const COMMANDS = [
 type CommandName = (typeof COMMANDS)[number];
 
 const command = (name: CommandName, ...args: number[]) =>
-  encode(`*APP#${[name, ...args].join("#")}#`);
+  encoder.encode(`*APP#${[name, ...args].join("#")}#`);
 
 export const RECORD = { stop: 0, start: 1, pause: 2, resume: 3 } as const;
 
@@ -121,11 +121,8 @@ export function parseWifiReply(notification: Uint8Array): WifiAccess | null {
     Number(port) > 0 &&
     Number(port) <= 65535 &&
     ssid.length > 0 &&
-    encode(ssid).length <= 32 &&
-    !Array.from(ssid).some((char) => {
-      const code = char.charCodeAt(0);
-      return code < 0x20 || (code >= 0x7f && code <= 0x9f);
-    }) &&
+    encoder.encode(ssid).length <= 32 &&
+    !/\p{Cc}/u.test(ssid) &&
     PASSPHRASE.test(password);
   if (!valid) throw new Error("The Note's Wi-Fi reply is unreadable.");
   return { host, port: Number(port), ssid, password };
@@ -201,7 +198,7 @@ export class NoteFileStream {
 }
 
 function binaryCommand(name: CommandName, payload: Uint8Array): Uint8Array<ArrayBuffer> {
-  const head = encode(`*APP#${name}#`);
+  const head = encoder.encode(`*APP#${name}#`);
   const frame = new Uint8Array(head.length + payload.length + 1);
   frame.set(head);
   frame.set(payload, head.length);
@@ -215,44 +212,27 @@ export function assertKeys({ appKey, authKeyHex }: NoteKeys) {
   }
 }
 
-export interface NoteCrypto {
-  randomBlock(): Uint8Array<ArrayBuffer> | Promise<Uint8Array<ArrayBuffer>>;
-  prepareCipher(key: Uint8Array<ArrayBuffer>): Promise<(
-    iv: Uint8Array<ArrayBuffer>, plain: Uint8Array<ArrayBuffer>,
-  ) => Promise<Uint8Array>>;
-}
-
-const webCrypto: NoteCrypto = {
-  randomBlock: () => crypto.getRandomValues(new Uint8Array(16)),
-  async prepareCipher(raw) {
-    const key = await crypto.subtle.importKey("raw", raw, "AES-CBC", false, ["encrypt"]);
-    return async (iv, plain) => new Uint8Array(
-      await crypto.subtle.encrypt({ name: "AES-CBC", iv }, key, plain),
-    );
-  },
-};
-
 /** The device ends a frame at the first `#`, so a random payload must not contain one. */
-async function randomPayload(randomBlock: NoteCrypto["randomBlock"]) {
+function randomPayload(): Uint8Array<ArrayBuffer> {
   for (;;) {
-    const bytes = await randomBlock();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
     if (!bytes.includes(HASH)) return bytes;
   }
 }
 
-async function appKeyCommand({ appKey, authKeyHex }: NoteKeys, provider: NoteCrypto) {
+async function appKeyCommand({ appKey, authKeyHex }: NoteKeys) {
   const raw = Uint8Array.from({ length: 16 }, (_, i) =>
     Number.parseInt(authKeyHex.slice(i * 2, i * 2 + 2), 16),
   );
-  const encrypt = await provider.prepareCipher(raw);
-  const plain = encode(appKey);
+  const key = await crypto.subtle.importKey("raw", raw, "AES-CBC", false, ["encrypt"]);
+  const plain = encoder.encode(appKey);
   for (let attempt = 0; attempt < 64; attempt++) {
-    const iv = await randomPayload(provider.randomBlock);
+    const iv = randomPayload();
     // Web Crypto always pads. The first block of its output is the unpadded CBC ciphertext.
-    const cipher = await encrypt(iv, plain);
+    const cipher = await crypto.subtle.encrypt({ name: "AES-CBC", iv }, key, plain);
     const packet = new Uint8Array(32);
     packet.set(iv);
-    packet.set(cipher.subarray(0, 16), 16);
+    packet.set(new Uint8Array(cipher, 0, 16), 16);
     if (!packet.includes(HASH)) return binaryCommand("appkey", packet);
   }
   throw new Error("Could not create the Note authentication frame.");
@@ -265,14 +245,13 @@ export async function handshake(
   { sku, abilities }: Pick<Advertisement, "sku" | "abilities">,
   keys: NoteKeys,
   unixSeconds: number,
-  provider: NoteCrypto = webCrypto,
 ): Promise<Uint8Array[]> {
   const earbud = sku === "602";
   const supports = (bit: number) => ((abilities >>> bit) & 1) === 1;
   return [
     ...(earbud ? [command("switch")] : []),
-    await appKeyCommand(keys, provider),
-    ...(earbud || supports(27) ? [binaryCommand("algkey", await randomPayload(provider.randomBlock))] : []),
+    await appKeyCommand(keys),
+    ...(earbud || supports(27) ? [binaryCommand("algkey", randomPayload())] : []),
     ...(earbud || supports(25) ? [command("rtc", unixSeconds)] : []),
     command("ostype", 0),
   ];
@@ -312,7 +291,7 @@ export class NoteStream {
     let bytes = notified;
     let prefix = latin1(bytes.subarray(0, 12));
     if (this.#head && !prefix.startsWith("*DEV#")) {
-      bytes = Uint8Array.from([...encode(this.#head), ...notified]);
+      bytes = Uint8Array.from([...encoder.encode(this.#head), ...notified]);
       prefix = "*DEV#stream#";
     }
     this.#head = "";
@@ -382,6 +361,6 @@ export class NoteStream {
 
 /** `role,leftMac,rightMac,caseMac,authSN,labelSN,wifiMac`; the label serial is printed on the device. */
 export function labelOf(info: string): string | null {
-  const fields = info.split("\0").join("").split(",");
+  const fields = info.replaceAll("\0", "").split(",");
   return (fields.length >= 7 && fields[5]?.trim()) || null;
 }
