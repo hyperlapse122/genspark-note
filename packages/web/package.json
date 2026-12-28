@@ -1,6 +1,6 @@
 {
   "name": "@hyperlapse122/genspark-note-web",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Web Bluetooth transport for Genspark SecondBrain Note",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@hyperlapse122/genspark-note-emulator",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Protocol emulator for the Genspark SecondBrain Note recorder",
   "license": "MIT",
   "type": "module",
