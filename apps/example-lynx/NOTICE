@@ -1,5 +1,0 @@
-The example's native host scaffolding is adapted from plaud
-(https://github.com/hyperlapse122/plaud), commit
-b64928a46e29e4309b1842a2d84154bb10345791. Copyright 2026 plaud contributors.
-See ../../packages/lynx/LICENSE-APACHE. The example registers the Note BLE
-module and bundles the Genspark SecondBrain Note example screen.

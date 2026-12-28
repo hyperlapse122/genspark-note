@@ -14,7 +14,6 @@ import type {
 } from "./contract.js";
 import {
   APPKEY_FRAME_BYTES,
-  type NoteCrypto,
   assertKeys,
   bindCommand,
   cancelTransferCommand,
@@ -177,7 +176,7 @@ function openWire(link: NoteLink) {
   };
 }
 
-export const createNoteSession = (transport: NoteTransport, keys: NoteKeys, crypto?: NoteCrypto): NoteSession => {
+export const createNoteSession = (transport: NoteTransport, keys: NoteKeys): NoteSession => {
   assertKeys(keys);
   const listeners = new Set<(event: NoteEvent) => void>();
   const emit = (event: NoteEvent) => {
@@ -497,7 +496,7 @@ export const createNoteSession = (transport: NoteTransport, keys: NoteKeys, cryp
     try {
       if (stop.aborted) throw new Error("Disconnected.");
       if (link.maxWrite < APPKEY_FRAME_BYTES) throw new NoteError("incompatible");
-      const frames = await handshake(target, keys, Math.floor(Date.now() / 1000), crypto);
+      const frames = await handshake(target, keys, Math.floor(Date.now() / 1000));
       if (stop.aborted) throw new Error("Disconnected.");
       const current = openWire(link);
       current.needsBind = bind && target.bound === false;
