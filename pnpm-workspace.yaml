@@ -14,3 +14,14 @@ allowBuilds:
   '@stoprocent/bluetooth-hci-socket': false
   usb: false
   usocket: false
+# The root .gitignore covers the links.
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
+  gitignore: false
+permissions:
+  'expo-skills@git+https://github.com/expo/skills.git':
+    skills:
+      - expo-module
+      - expo-upgrade

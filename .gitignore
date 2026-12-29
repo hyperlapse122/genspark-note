@@ -9,3 +9,10 @@ dist/
 .expo/
 /apps/example-react-native/ios/
 /apps/example-react-native/android/
+# Agent skills that pnpm links. A user's global pnpm skills.dirs setting can add directories.
+/.agents/skills/
+/.claude/skills/
+/.agent/skills/
+/.cursor/skills/
+/.gemini/skills/
+/.github/skills/

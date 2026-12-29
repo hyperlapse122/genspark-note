@@ -197,6 +197,9 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      expo-skills:
+        specifier: github:expo/skills#759923e0f388dbdab41d014a47fbf87a74bf6621&path:/plugins/expo
+        version: https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621#path:/plugins/expo
       oxlint:
         specifier: ^1.50.0
         version: 1.99.0
@@ -2111,6 +2114,10 @@ packages:
   expo-server@58.1.2:
     resolution: {integrity: sha512-scpiqNAaRtWYfLIgRPECPg5qsclbLZrdGyVCZH7yFZPZBA1jEwxswyOqo6cNUlr0kfjL/4RpENldrvxYqvrJIg==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
+
+  expo-skills@https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621#path:/plugins/expo:
+    resolution: {gitHosted: true, integrity: sha512-ghu1tXxxzAPf2lPOc3H8aDIm35bNRPicqqrxHe3INIIEo8Dg/4eyR18oOADr/bQ5DbJL1kpvHZB9UB/l9YfqQg==, path: /plugins/expo, tarball: https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621}
+    version: 0.0.0
 
   expo-updates-interface@58.0.1:
     resolution: {integrity: sha512-OF+3BtMXtUsXWDfpHVNus9yHpx7WjMwjxDfeeN9LQBYSq/UtYmNNHBSfzChYTuqljWFSOAHRfsDykV9EB73Wlg==}
@@ -5462,6 +5469,8 @@ snapshots:
       '@expo/modules-macros-win32-x64': 0.33.0
 
   expo-server@58.1.2: {}
+
+  expo-skills@https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621#path:/plugins/expo: {}
 
   expo-updates-interface@58.0.1(expo@58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@5.9.3)):
     dependencies:

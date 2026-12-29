@@ -101,7 +101,9 @@ Install `@hyperlapse122/genspark-note-emulator` to [run your session code withou
 | `packages/web` | `@hyperlapse122/genspark-note-web` | Browser chooser and Web Bluetooth transport |
 | `apps/emulator` | `@hyperlapse122/genspark-note-emulator` | Protocol emulator, local GATT bridge, and command line |
 
-Use Node.js 24 and pnpm 12.31.0. Run these commands from the repository root.
+Use Node.js 24 and pnpm 12.31.0. With mise, run `mise trust` and `mise install` to install both and the dependencies. If the dependency installation fails, mise prints only a warning. [t3.json](t3.json) makes T3 Code run this setup when it creates a worktree.
+
+Run these commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -115,6 +117,8 @@ pnpm run check:pack
 On Linux, run `bash scripts/check-audio.sh` with Swift, jq and GNU coreutils to compare the muxer output with reference digests. The full Apple suite runs separately on main and pull requests. On macOS run `swift test --package-path packages/react-native/ios/NoteKit`. FFmpeg enables additional decoder checks. The test audio consists of 64 seconds of synthetic pink noise encoded with libopus. The Android tests run in a host Expo Gradle project. Simulators and fake transports cannot verify radio behavior on a physical recorder.
 
 Run `pnpm --filter example-core start` to decode a sample advertisement. The headless Expo example logs the native recorder state on launch. Build and install it with `pnpm --filter example-react-native exec expo run:ios` or `pnpm --filter example-react-native exec expo run:android`. The screen stays blank. Read the result in the Metro console. On subsequent runs, start Metro with `pnpm --filter example-react-native start`.
+
+`pnpm install` also links the Expo agent skills into `.agents/skills` for Codex and `.claude/skills` for Claude Code. A `skills.dirs` list in your global pnpm configuration replaces these directories. [package.json](package.json) pins the skill repository to a full commit SHA, and `permissions` in [pnpm-workspace.yaml](pnpm-workspace.yaml) lists the skills to link. To change either, edit the file, run `pnpm install`, and commit the result with `pnpm-lock.yaml`. See [Agent Skills](https://pnpm.io/agent-skills) in the pnpm documentation.
 
 Run `pnpm changeset` to describe a release and `pnpm changeset version` to advance all five packages together. Maintainers publish by pushing a tag matching the workspace package versions, from a tested main commit. GitHub Actions publishes the checked archives to GitHub Packages. The independent mirror workflow only fast-forwards main.
 
