@@ -1,4 +1,4 @@
-name: Package
+name: Workspace
 on:
   pull_request:
   push:
@@ -6,55 +6,83 @@ on:
     tags: ['v*']
 permissions:
   contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.99.1
+  CARGO_TERM_COLOR: always
 jobs:
-  check:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libdbus-1-dev jq ffmpeg
+      - run: rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo build --locked -p note-desktop --example note
+      - run: cargo test --locked --workspace
+      - if: runner.os == 'Linux'
+        run: |
+          python3 scripts/check-migration.py
+          python3 scripts/check-pack.py source
+          bash scripts/check-audio.sh
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            python3 -c 'import os,tomllib; assert os.environ["GITHUB_REF_NAME"] == "v"+tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"]'
+          fi
+
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-java@v5
         with:
-          node-version: 24
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: bash scripts/check-audio.sh
-      - run: pnpm --filter example-react-native exec expo export --platform ios --platform android
-      - run: pnpm check:pack
-      - uses: actions/upload-artifact@v7
-        with:
-          name: package
-          path: 'artifacts/*.tgz'
-          if-no-files-found: error
-  publish:
-    needs: check
-    if: startsWith(github.ref, 'refs/tags/v') && github.repository == 'hyperlapse122/genspark-note'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: package
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          registry-url: https://npm.pkg.github.com
+          distribution: temurin
+          java-version: '17'
       - run: |
-          version="${GITHUB_REF_NAME#v}"
-          packages=(genspark-note-protocol genspark-note-node genspark-note genspark-note-web genspark-note-emulator)
-          for package in "${packages[@]}"; do
-            archive="hyperlapse122-$package-$version.tgz"
-            tar -xOf "$archive" package/package.json |
-              jq -e --arg name "@hyperlapse122/$package" --arg version "$version" '.name == $name and .version == $version'
-          done
-          for package in "${packages[@]}"; do
-            npm publish "hyperlapse122-$package-$version.tgz" --ignore-scripts
-          done
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          scripts/android.sh
+          python3 scripts/check-pack.py android
+
+      - name: Allow emulator acceleration on the hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: scripts/test-android-bridge.sh
+
+  credentials:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hyperlapse122/genspark-note'
+    runs-on: ubuntu-latest
+    environment: device-credentials
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          cargo test --locked -p note-sdk --lib --no-run
+      - name: Verify a packet with owner-authorized keys
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTE_APP_KEY: ${{ secrets.NOTE_APP_KEY }}
+          NOTE_AUTH_AES_KEY_HEX: ${{ secrets.NOTE_AUTH_AES_KEY_HEX }}
+        run: |
+          set -euo pipefail
+          cargo test --locked --offline -p note-sdk --lib protocol::vendor_credentials_build_a_valid_packet -- --ignored --exact | tee "$RUNNER_TEMP/note-check"
+          grep -F '1 passed' "$RUNNER_TEMP/note-check"

@@ -1,0 +1,26 @@
+[package]
+name = "note-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+aes = "0.8"
+crc32fast = "1"
+note-audio = { path = "../note-audio" }
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+uniffi.workspace = true
+
+tempfile = "3"
+
+[dev-dependencies]
+note-bridge = { path = "../note-bridge" }
+note-emulator = { path = "../note-emulator" }

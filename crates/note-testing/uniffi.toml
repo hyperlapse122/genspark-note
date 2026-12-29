@@ -1,0 +1,7 @@
+[bindings.swift]
+module_name = "NoteTesting"
+ffi_module_name = "NoteTestingFFI"
+
+[bindings.kotlin]
+package_name = "dev.h82.note.testing"
+cdylib_name = "note_testing"

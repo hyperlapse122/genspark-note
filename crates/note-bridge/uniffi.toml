@@ -1,0 +1,7 @@
+[bindings.swift]
+module_name = "NoteBridge"
+ffi_module_name = "NoteBridgeFFI"
+
+[bindings.kotlin]
+package_name = "dev.h82.note.bridge"
+cdylib_name = "note_bridge"

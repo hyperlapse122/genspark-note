@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>dev.h82.note.desktop-example</string>
+    <key>CFBundleName</key>
+    <string>Note Desktop Example</string>
+    <key>CFBundleExecutable</key>
+    <string>note</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Bluetooth connects this Mac to your Note to record and import audio.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>macOS requires Location Services to identify your Wi-Fi network and restore it after an import.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>macOS requires Location Services to identify your Wi-Fi network and restore it after an import.</string>
+</dict>
+</plist>

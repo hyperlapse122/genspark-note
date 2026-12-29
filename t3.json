@@ -3,7 +3,7 @@
   "scripts": [
     {
       "name": "Set up worktree",
-      "command": "mise trust -y && mise install -y",
+      "command": "mise trust -y && mise install -y && cargo fetch --locked",
       "icon": "configure",
       "runOnWorktreeCreate": true,
       "async": false

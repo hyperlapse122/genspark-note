@@ -1,22 +1,26 @@
-# Device integration notes
+# SecondBrain Note integration notes
 
-These notes describe the SDK's behavior for SKU 602, protocol 24. Other firmware may report different capabilities. The [wire codec](../packages/protocol/src/protocol.ts) defines the service and characteristic UUIDs, advertisement parser and frame encoders.
+The baseline observations cover SKU 602 and **protocol 24**. The firmware version is unknown. The [parser](../crates/note-sdk/src/lib.rs) accepts a SecondBrain Note advertisement with 25 or more manufacturer bytes, a printable three-byte SKU, `NV` at bytes 23–24 and protocol 21 or later. Recognition alone cannot establish compatibility.
 
-## From discovery to recording
+| Manufacturer bytes, zero based | Use |
+| --- | --- |
+| 0–2, 3–8 | SKU and recorder address in wire order. Use the OS handle for GATT. CoreBluetooth may supply an unrelated UUID. |
+| 15, 16–19, 20 | Bit 6 indicates registration, then the big-endian ability mask and the protocol byte. |
+| 23–24 | Signature checked before offering the recorder. Android restores the two bytes split out by its manufacturer-data API. |
 
-1. Scan for advertisements and let the user select a recorder. Use the transport handle to connect. On macOS this handle can be a host-specific UUID. The device address comes from the advertisement.
-2. Stop scanning before connecting. Subscribe to session events before the handshake so a recording already in progress can be reconciled with local state. Only request binding with the user's consent.
-3. Persist the latest `onUnfinished` value per recorder and supply it as `unfinished` on reconnect. This lets a session distinguish an interrupted take from a new button press.
-4. Track recording and pause events from the device. A lost link does not establish that the recorder stopped. Reconnect and check the inventory before discarding local audio.
+## Connect and record
+
+1. Stop scanning before connecting. Subscribe to notifications and check the maximum write length. The 45-byte key frame must fit in a single write. The [codec](../crates/note-sdk/src/protocol.rs) buffers fragmented headers and binary payloads, including embedded delimiters, and separates successive frames. For legacy short record and button acknowledgements it waits for another header or a receive gap before accepting the shorter form.
+2. Provide `NOTE_APP_KEY` as 16 printable ASCII characters and `NOTE_AUTH_AES_KEY_HEX` as 32 hexadecimal characters, without trimming. The app-key payload is a fresh 16-byte IV followed by a single AES-128-CBC block without padding. The encoder retries delimiter collisions. SKU 602 sends switch, appkey, algkey, RTC in seconds and OS type, in that order. Request registration only after explicit consent. Reject a negative authentication result separately from missing replies. A missing battery reading and a measured 0% are distinct.
+3. Use one directory and owner for the lifetime of a recorder session. The [session](../crates/note-sdk/src/session.rs) persists its unfinished take under hashed owner and device paths. A start or resume is provisional until the first audio arrives. Quality 0, 1 and 2 are wire values. A device button starts a new take and gets a command echo. Link loss preserves the take.
+4. Reconnect with the same owner. The SDK compares a live announcement to the saved filename before replaying an offline stop. It checks the latest inventory for an already finished take. An unresolved identity blocks control. A new owner cannot receive the old live stream. Device-side archives carry no owner field. Anyone authorized to read the recorder can see its inventory. Keep local copies separate and restrict physical access accordingly.
+
+The protocol has no reliable unique identifier for an unfinished take across filename reuse. A receive gap during an optional suffix is also ambiguous. Keep these assumptions separate from physical observations. See the [model assumptions](emulator.md) and [radio checklist](https://github.com/hyperlapse122/genspark-note/issues/7).
 
 ## Import a stored file
 
-Read a fresh inventory with `session.storage()`. File numbers may change. Keep the file name, size, start and end times, and CRC together. The times are Unix seconds on the recorder's clock. Use `noteRequestId` only with complete metadata.
+Read a fresh `session.inventory()`. Keep the name, size, recorder start and end in Unix seconds, and CRC together. Use `noteRequestId` only with complete metadata. Pass the entire entry to `download`. The SDK resolves the current file number and commits the byte position after a durable write. BLE and TCP packet numbers are independent.
 
-Pass the inventory entry as `expected` when downloading. Write each packet durably before resolving `onPacket`. Resume with `fromByte` when switching transports. Bluetooth packet numbers do not carry over to Wi-Fi. Keep partial files separate from completed imports.
+Verify size and CRC-32 before accepting a file. CRC-32 detects accidental corruption and provides no sender authentication. The SDK preserves the original when the expected CRC is unavailable or incorrect. Explicit deletion requires confirmation and a verified local copy. See [storage and recovery](storage.md).
 
-Verify the final byte count and CRC-32 against the inventory before accepting a file. CRC-32 detects accidental corruption. It does not authenticate the sender. If a checksum is missing, preserve the source until you can verify the import independently.
-
-The device stores raw 20 ms Opus packets. Use `storedPackets` to split the data into 40-byte mono or 80-byte stereo frames. A file extension alone does not turn those frames into an Ogg stream. The [Swift muxer](../packages/react-native/ios/NoteKit/Sources/NoteKit/OggOpusMuxer.swift) writes Ogg headers, audio pages and the end marker.
-
-Keep the original recording until the imported copy is readable and backed up. The SDK exposes explicit deletion and formatting operations. Neither is necessary to download a file.
+The recorder stores raw 20 ms Opus packets. The [audio crate](../crates/note-audio) handles 40-byte mono and 80-byte stereo input, including incorrect frame size hints, and writes Ogg headers, audio pages and the end marker. Keep the source until you have verified and backed up the copy.

@@ -1,0 +1,13 @@
+[package]
+name = "note-firmware"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Local firmware preflight for the Genspark SecondBrain Note"
+
+[dependencies]
+clap = "4"
+
+[dev-dependencies]
+tempfile = "3"

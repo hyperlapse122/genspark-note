@@ -1,0 +1,110 @@
+package dev.h82.note.example
+
+import android.media.MediaPlayer
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.h82.note.NoteException
+import dev.h82.note.Session
+import dev.h82.note.testing.BridgeTransport
+import dev.h82.note.testing.TestKeys
+import java.io.File
+import java.util.zip.CRC32
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PublishedBridgeTest {
+    @Test
+    fun localModelImportsAndPreparesVerifiedOggWithoutHost() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "note-local-test-").toFile()
+        try {
+            BridgeTransport("mock://local", "").use { transport ->
+                Session(transport, "local-test", directory.absolutePath, TestKeys.APP_KEY, TestKeys.AUTH_KEY_HEX)
+                    .use { session ->
+                        val recorder = session.scan(400u).single()
+                        session.connect(recorder, !recorder.bound)
+                        assertEquals("recording", session.start(2u).phase)
+                        assertFalse(transport.control("""{"advanceMs":1000}""").contains("\"error\""))
+                        session.stop()
+                        val file = session.inventory().files.single()
+                        val result = session.download(file, true)
+                        assertTrue(result.verified)
+                        val player = MediaPlayer()
+                        try {
+                            player.setDataSource(requireNotNull(result.oggPath))
+                            player.prepare()
+                            assertTrue(player.duration > 0)
+                            player.start()
+                            assertTrue(player.isPlaying)
+                        } finally {
+                            player.release()
+                        }
+                        session.disconnect()
+                    }
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun buttonRecordingRecoversAndImportsFromTheSameHost() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val details = HostDetails.fromJson(File(context.filesDir, "note-bridge.json").readText())
+        val directory = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "note-android-test-").toFile()
+        try {
+            BridgeTransport(details.url, details.token).use { control ->
+                BridgeTransport(details.url, details.token).use { transport ->
+                    Session(transport, "android-test", directory.absolutePath, TestKeys.APP_KEY, TestKeys.AUTH_KEY_HEX)
+                        .use { session ->
+                            session.subscribe()
+                            val scan = session.scan(500u).single()
+                            assertTrue(session.connect(scan, !scan.bound).connected)
+                            assertFalse(control.control("""{"press":"start"}""").contains("\"error\""))
+                            val deadline = System.nanoTime() + 5_000_000_000
+                            while (session.snapshot().packets == 0uL && System.nanoTime() < deadline) session.poll(200u)
+                            assertTrue(session.snapshot().packets > 0uL)
+                            assertFalse(control.control("""{"dropLink":true}""").contains("\"error\""))
+                            assertThrows(NoteException.Disconnected::class.java) {
+                                repeat(20) { session.poll(150u) }
+                            }
+                            assertTrue(session.reconnect().connected)
+                            assertFalse(control.control("""{"advanceMs":10000}""").contains("\"error\""))
+                            assertEquals("idle", session.stop().phase)
+                            assertTrue(control.status().contains("\"recording\":null"))
+                            val file = session.inventory().files.single()
+                            assertTrue(file.size > 8_192u)
+                            assertFalse(control.control("""{"faults":{"disconnectWifiAfterPackets":1}}""").contains("\"error\""))
+                            val result = session.download(file, true)
+                            assertTrue(result.verified)
+                            val raw = File(result.rawPath).readBytes()
+                            assertEquals(file.size, raw.size.toULong())
+                            assertEquals(file.crc, CRC32().apply { update(raw) }.value.toUInt())
+                            assertTrue(File(requireNotNull(result.oggPath)).isFile)
+                            session.unsubscribe()
+                            session.disconnect()
+                            BridgeTransport(details.url, details.token).use { separate ->
+                                val fresh = File(directory, "ble-reference")
+                                Session(separate, "android-test", fresh.absolutePath, TestKeys.APP_KEY, TestKeys.AUTH_KEY_HEX)
+                                    .use { reference ->
+                                        reference.connect(reference.scan(500u).single(), false)
+                                        val copy = reference.download(reference.inventory().files.single(), false)
+                                        assertTrue(copy.verified)
+                                        assertArrayEquals(raw, File(copy.rawPath).readBytes())
+                                        reference.disconnect()
+                                    }
+                            }
+                        }
+                }
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+}

@@ -1,125 +1,61 @@
-# Genspark SecondBrain Note
+# Genspark Note
 
-An unofficial SDK for the Genspark SecondBrain Note recorder. Discover a recorder over Bluetooth LE, control recording, receive Opus packets, and import saved files over Bluetooth or Wi-Fi. The SDK has separate packages for Node.js, Expo, Web Bluetooth, and the shared protocol, and an emulator for tests without a recorder. It does not include vendor credentials or a cloud service.
+Unofficial Rust SDK for the Genspark SecondBrain Note. Use Rust on Linux, Windows and macOS, Kotlin on Android, or Swift on Apple platforms. The reference recorder advertises SKU 602 and protocol 24. The protocol number does not identify the firmware version.
 
-## Install
+**Draft migration.** The software model runs locally. The [manufacturer firmware guide](docs/firmware.md) documents the official update process, unavailable host image and unverified board. There is no CPU boot or firmware-backed app connection. See [verification results](docs/migration/verification.md) and the [physical radio checklist](https://github.com/hyperlapse122/genspark-note/issues/7) before relying on a device connection.
 
-Use Node.js 24. Configure your npm user account for GitHub Packages. When npm asks for a password, enter a GitHub personal access token (classic) with `read:packages` and access to the packages. Keep the token out of your project.
+## Try a recorder without hardware
 
-```sh
-npm config set @hyperlapse122:registry https://npm.pkg.github.com --location=user
-npm login --scope=@hyperlapse122 --registry=https://npm.pkg.github.com --auth-type=legacy
-```
+The native examples can start a private model. Choose **Try simulated recorder** on Android or **Try Simulated Note** on iOS. Start a recording, simulate link loss, reconnect, stop, refresh the inventory and import the file. Play the verified copy. This route uses public test credentials and synthetic Opus packets. It never switches the computer's Wi-Fi network.
 
-Existing applications can keep using `@hyperlapse122/genspark-note` and its `/node`, `/device`, `/sync`, `/fake-note` and `/fake-wifi` entry points.
-
-## Node.js
+For a separate host process, run the following in a private shell with both device-key variables unset. The startup line contains a bridge credential. Keep it out of logs.
 
 ```sh
-npm install @hyperlapse122/genspark-note-node
+umask 077
+mkdir -p .local
+cargo run --locked -p note-emulator -- --port 0 > .local/bridge.json
 ```
 
-Install the desktop transport dependencies in your application. Linux uses BlueZ and NetworkManager, Windows uses WinRT and WLAN, and macOS uses CoreBluetooth and system networking tools. Allow Bluetooth access and enable the adapter before scanning.
+The [model guide](docs/emulator.md) covers the in-process Rust API, HTTP control, WebSocket GATT bridge, TCP transfer, fault injection and virtual clock. Stop the process with Ctrl+C and remove the ready file. The [firmware preflight](docs/firmware.md) accepts only an explicit local path and refuses to launch until a supported image and board can be established.
 
-```sh
-npm install @stoprocent/noble@2.8.0 dbus-next@0.10.2 koffi@3.5.1 --ignore-scripts
-```
+## Choose an SDK
 
-The Linux D-Bus dependency includes an optional native socket module with outdated build dependencies. This SDK does not use file descriptor passing. Omit that optional module where your package manager supports it. Check your own lockfile with `npm audit`. The [development overrides](pnpm-workspace.yaml) in this repository do not propagate to consumers.
-
-Save this example as `scan.mjs` and run `node scan.mjs`. Scanning does not require device credentials.
-
-```js
-import { createNoteTransport } from "@hyperlapse122/genspark-note-node";
-
-const transport = await createNoteTransport();
-const stop = AbortSignal.timeout(10_000);
-await transport.scan(({ sku, rssi }) => console.log(sku, rssi), stop);
-```
-
-For an authorized device, retain the selected advertisement from the scan callback. After scanning stops, pass it to this function.
-
-```js
-import { createNoteSession } from "@hyperlapse122/genspark-note-node";
-
-async function listFiles(transport, advertisement) {
-  const { NOTE_APP_KEY: appKey, NOTE_AUTH_AES_KEY_HEX: authKeyHex } = process.env;
-  if (!appKey || !authKeyHex) throw new Error("Missing Note credentials");
-  const session = createNoteSession(transport, { appKey, authKeyHex });
-  try {
-    await session.connect(advertisement);
-    return (await session.storage()).files;
-  } finally {
-    await session.disconnect();
-  }
-}
-```
-
-Subscribe with `session.onEvent` before starting a recording. Call the returned function to unsubscribe. Read the [integration notes](docs/PROTOCOL.md) and the [session contract](packages/protocol/src/contract.ts) for event payloads, download callbacks and cancellation. Fast downloads temporarily switch Wi-Fi networks. Handle network restoration failures in your application.
-
-**Data loss warning.** `deleteStored` deletes a recording and `formatStorage` erases device storage. Back up recordings and require explicit confirmation before either operation. Treat audio, file names, addresses and Wi-Fi credentials as private.
-
-## Expo
-
-```sh
-npm install @hyperlapse122/genspark-note
-```
-
-Use an Expo 58 development build with React Native. Expo Go cannot load this native module. The included podspecs target iOS 27.0. Set the app deployment target accordingly. Configure Bluetooth usage descriptions and any microphone, local network and Wi-Fi permissions needed by your features. Review the [Android manifest](packages/react-native/android/src/main/AndroidManifest.xml) before building.
-
-Provide an authorized 16-character ASCII `NOTE_APP_KEY` and 32-hex-digit `NOTE_AUTH_AES_KEY_HEX` in the build environment before pod installation and Android compilation. Rebuild when they change. Native builds embed both values. Anyone with the app binary may recover them. Never commit generated Swift files or share credentialed build output.
-
-```ts
-import { deviceNote } from "@hyperlapse122/genspark-note";
-
-await deviceNote.setOwner("local-user");
-await deviceNote.requestPermissions();
-await deviceNote.startScan();
-// Stop scanning when the user leaves the device picker.
-await deviceNote.stopScan();
-```
-
-Install `@hyperlapse122/genspark-note-protocol` to use the shared [device types](packages/protocol/src/device.ts) from its `/device` export and [file identifiers](packages/protocol/src/sync.ts) from its `/sync` export without importing the Expo bridge. The Node.js package exports `/fake-note` and `/fake-wifi` for simulated transfers in tests. Install Vitest 4 to use the fake recorder.
-
-## Web Bluetooth
-
-Install `@hyperlapse122/genspark-note-web` for [supported browsers](packages/web/README.md). It uses the shared Note session for recording controls, live Opus packets and Bluetooth file downloads. Real connections require authorized Note credentials. The browser chooser also needs the recorder's manufacturer data from a BLE scan or device inventory.
-
-Build the example with `pnpm --filter example-web... build` and start `pnpm --filter example-web dev`. It has a mock recorder.
-
-## Emulator
-
-Install `@hyperlapse122/genspark-note-emulator` to [run your session code without a recorder](apps/emulator/README.md). It checks the encrypted app key, records, keeps files, and sends them over Bluetooth frames or TCP as the recorder does. Use it in the same process, or start `note-emulator` and connect over a local WebSocket.
-
-## Development
-
-| Directory | Package | Contents |
+| Target | Start here | What to install |
 | --- | --- | --- |
-| `packages/react-native` | `@hyperlapse122/genspark-note` | Expo module and iOS and Android sources |
-| `packages/node` | `@hyperlapse122/genspark-note-node` | Node.js session, transports, and test fakes |
-| `packages/protocol` | `@hyperlapse122/genspark-note-protocol` | Shared types, wire codec, session, and portable fake |
-| `packages/web` | `@hyperlapse122/genspark-note-web` | Browser chooser and Web Bluetooth transport |
-| `apps/emulator` | `@hyperlapse122/genspark-note-emulator` | Protocol emulator, local GATT bridge, and command line |
+| Linux, Windows, macOS | [Rust desktop example](docs/desktop.md) | Rust and the platform's Bluetooth and Wi-Fi prerequisites |
+| Android 29+ | [Kotlin, Compose and JUnit](docs/android.md) | The `dev.h82.note:note-sdk:0.3.0` AAR from the local Maven repository. Use `note-bridge` for app tests and `note-host-testing` for JVM tests. |
+| iOS 17+, macOS 14+ | [Swift, SwiftUI and XCTest](docs/apple.md) | Add the staged `NoteSDK` Swift package in Xcode. Use `NoteBridge` for app tests and `NoteTesting` for macOS host tests. |
+| Apple microphone and existing files | [NoteAudio](docs/audio.md) | Add the source Swift package under `apple/NoteAudio`. It includes the macOS `note-audit` tool. |
 
-Use Node.js 24 and pnpm 12.31.0. With mise, run `mise trust` and `mise install` to install both and the dependencies. If the dependency installation fails, mise prints only a warning. [t3.json](t3.json) makes T3 Code run this setup when it creates a worktree.
-
-Run these commands from the repository root.
+Use only the owner's authorized credentials with a physical recorder. Supply `NOTE_APP_KEY` as 16 printable ASCII characters and `NOTE_AUTH_AES_KEY_HEX` as 32 hex digits. Desktop reads the environment at runtime. Mobile examples accept keys on the device. Registration requires consent. No vendor account or cloud backend is part of the SDK.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm run build
-pnpm run typecheck
-pnpm run lint
-pnpm run test
-pnpm run check:pack
+cargo run --locked -p note-desktop --example note -- scan
+cargo run --locked -p note-desktop --example note -- record --seconds 5 --quality 1
+cargo run --locked -p note-desktop --example note -- list
+cargo run --locked -p note-desktop --example note -- import --file RECORDING_NAME --wifi
 ```
 
-On Linux, run `bash scripts/check-audio.sh` with Swift, jq and GNU coreutils to compare the muxer output with reference digests. The full Apple suite runs separately on main and pull requests. On macOS run `swift test --package-path packages/react-native/ios/NoteKit`. FFmpeg enables additional decoder checks. The test audio consists of 64 seconds of synthetic pink noise encoded with libopus. The Android tests run in a host Expo Gradle project. Simulators and fake transports cannot verify radio behavior on a physical recorder.
+See [session examples](docs/usage.md), [wire format](docs/PROTOCOL.md) and [file safety](docs/storage.md). Imports retain the source file. Preserve the original until the copy is verified and backed up.
 
-Run `pnpm --filter example-core start` to decode a sample advertisement. The headless Expo example logs the native recorder state on launch. Build and install it with `pnpm --filter example-react-native exec expo run:ios` or `pnpm --filter example-react-native exec expo run:android`. The screen stays blank. Read the result in the Metro console. On subsequent runs, start Metro with `pnpm --filter example-react-native start`.
+## Build from source
 
-`pnpm install` also links the Expo agent skills into `.agents/skills` for Codex and `.claude/skills` for Claude Code. A `skills.dirs` list in your global pnpm configuration replaces these directories. [package.json](package.json) pins the skill repository to a full commit SHA, and `permissions` in [pnpm-workspace.yaml](pnpm-workspace.yaml) lists the skills to link. To change either, edit the file, run `pnpm install`, and commit the result with `pnpm-lock.yaml`. See [Agent Skills](https://pnpm.io/agent-skills) in the pnpm documentation.
+Use Rust 1.99.1 with Clippy and rustfmt, Python 3.11+, jq, FFmpeg with ffprobe, and a native compiler. Linux also needs pkg-config and D-Bus development headers. On macOS use Xcode's Clang and Swift. If a different compiler shadows Apple tools, put `/usr/bin` first for Cargo and Xcode builds. Keep Python 3.11+ available for the package checks.
 
-Run `pnpm changeset` to describe a release and `pnpm changeset version` to advance all five packages together. Maintainers publish by pushing a tag matching the workspace package versions, from a tested main commit. GitHub Actions publishes the checked archives to GitHub Packages. The independent mirror workflow only fast-forwards main.
+```sh
+cargo fetch --locked
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+bash scripts/check-audio.sh
+python3 scripts/check-migration.py
+python3 scripts/check-pack.py source
+```
 
-MIT licensed. This project is independent of Genspark.
+The default tests use synthetic inputs. The protected main-only credential test is excluded. The [Android](docs/android.md) and [Apple](docs/apple.md) guides list the extra targets and toolchains. Run `scripts/android.sh` or `scripts/apple.sh all` on a compatible host, then `python3 scripts/check-pack.py android` or `python3 scripts/check-pack.py apple`. Both scripts generate Kotlin and Swift with the workspace's UniFFI 0.33.0 generator. Consumers of the staged packages need no Rust or binding generator.
+
+## Migrate from the JavaScript packages
+
+Node.js, TypeScript, Web Bluetooth, Expo, React Native and the browser demo are retired. The [package and test map](docs/migration/coverage.md) and [160-file inventory](docs/migration/files.tsv) identify replacements and exclusions. Read the [design decisions](docs/migration/design.md) for protocol differences and compatibility limits. The web demo's 16 MiB storage limit was a browser policy. Native imports stream to disk.
+
+[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
