@@ -48,6 +48,6 @@ with target.open('wb') as stream:
 PY
 xcodebuild test-without-building -xctestrun "$run_file" \
     -destination "$destination" -parallel-testing-enabled NO \
-    -only-testing:NoteExampleTests/HostBridgeTests/testSharedHostRecoveryAndTransfer
+    -only-testing:NoteExampleTests
 
 [[ -f "$private/passed" ]] || { printf 'Host bridge test did not complete.\n' >&2; exit 1; }

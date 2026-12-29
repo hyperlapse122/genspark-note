@@ -135,8 +135,7 @@ build_app() {
         -project apple/Example/NoteExample.xcodeproj \
         -scheme NoteExample \
         -destination 'generic/platform=iOS Simulator' \
-        -derivedDataPath "$output/DerivedData" \
-        CODE_SIGNING_ALLOWED=NO
+        -derivedDataPath "$output/DerivedData"
 }
 
 if (( $# > 1 )); then

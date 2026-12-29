@@ -481,6 +481,22 @@
         }
       }
     },
+    "Could not access the Keychain. Unlock this device and try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーチェーンにアクセスできません。デバイスのロックを解除して、もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키체인에 접근할 수 없어요. 기기 잠금을 해제하고 다시 시도해 주세요."
+          }
+        }
+      }
+    },
     "Enter both owner keys to set up this device.": {
       "localizations": {
         "ja": {

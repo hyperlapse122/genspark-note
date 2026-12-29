@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreBluetooth
 import Foundation
 import NoteAudio
 import NoteBridge
@@ -135,6 +136,7 @@ final class NoteModel: NSObject, AVAudioPlayerDelegate {
 
     func scan() {
         guard let session = active?.session else { return }
+        if activeSource == .device && !checkBluetoothAccess(CBManager.authorization) { return }
         bluetoothIssue = false
         execute(.scan, perform: { try session.scan(timeoutMs: 2_800) }, apply: {
             self.devices = $0
@@ -205,9 +207,26 @@ final class NoteModel: NSObject, AVAudioPlayerDelegate {
         progressReader.async { session.cancel() }
     }
 
+    @discardableResult
+    func checkBluetoothAccess(_ authorization: CBManagerAuthorization) -> Bool {
+        if authorization == .denied || authorization == .restricted {
+            devices = []
+            didScan = false
+            bluetoothIssue = true
+            notice = Self.message(NoteError.Permission)
+            return false
+        }
+        if bluetoothIssue {
+            bluetoothIssue = false
+            notice = nil
+        }
+        // Let CoreBluetooth ask for authorization on the first scan.
+        return true
+    }
+
     func sceneChanged(active isActive: Bool) {
         if isActive {
-            if activeSource == .device { bluetoothIssue = false }
+            if activeSource == .device { checkBluetoothAccess(CBManager.authorization) }
         } else if work == .importing && backgroundTask == .invalid {
             backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish Note import cleanup") { [weak self] in
                 Task { @MainActor in self?.endBackgroundTask() }
@@ -366,7 +385,8 @@ final class NoteModel: NSObject, AVAudioPlayerDelegate {
         case let problem as AppIssue:
             switch problem {
             case .bridgeDetails: "Could not load the bridge details. Choose the ready JSON from your host."
-            case .keychain: "Enter both owner keys to set up this device."
+            case .missingKeys: "Enter both owner keys to set up this device."
+            case .keychain: "Could not access the Keychain. Unlock this device and try again."
             case .playback: "Could not play the verified recording."
             case .localImport: "Could not add the saved recording to your library."
             case .deviceControl: "The host rejected the device command."

@@ -36,7 +36,9 @@ bindings and stages the three Swift packages. `scripts/apple.sh test` runs
 the macOS consumer and NoteAudio XCTest suites using those packages.
 `scripts/apple.sh app` generates the app project and compiles the app and its
 unit tests for the iOS Simulator. The resulting Xcode project is
-`apple/Example/NoteExample.xcodeproj`.
+`apple/Example/NoteExample.xcodeproj`. Keep Xcode's default local signing
+for this build. Disabling signing prevented the example from storing test
+keys in the simulator Keychain. Simulator builds need no distribution identity.
 
 | Package in `target/apple` | Platforms | Contents |
 | --- | --- | --- |
@@ -120,6 +122,13 @@ Rust parses the advertisement. The adapter waits for GATT notification
 subscription, uses the write limit reported by CoreBluetooth, honors its
 write-without-response backpressure, and retains battery level zero as a
 valid reading. [CoreBluetooth backpressure](https://developer.apple.com/documentation/corebluetooth/cbperipheral/cansendwritewithoutresponse)
+
+The app checks [Bluetooth authorization](https://developer.apple.com/documentation/corebluetooth/cbmanager/authorization-swift.type.property)
+before scanning and on return from Settings. The first scan can request
+access. If access stays denied, the Settings action remains available.
+The [simulator tests](ios-bridge-test.md) exercise this logic with simulated
+authorization states. A physical iPhone is required to check the Bluetooth
+system prompt on a platform that supports the radio.
 
 ## Use the test packages
 

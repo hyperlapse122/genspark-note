@@ -1,10 +1,43 @@
+import CoreBluetooth
 import Foundation
 import NoteBridge
 import NoteSDK
+import Security
 import XCTest
 @testable import NoteExample
 
 final class ConnectionDetailsTests: XCTestCase {
+    func testKeychainRoundTripIsScopedToTheOwner() throws {
+        let owner = "keychain-test-" + UUID().uuidString
+        let original = OwnerKeys(appKey: NoteTestKeys.appKey, authKeyHex: NoteTestKeys.authKeyHex)
+        try original.save(for: owner)
+        defer {
+            XCTAssertEqual(SecItemDelete(OwnerKeys.query(for: owner) as CFDictionary), errSecSuccess)
+        }
+        let loaded = try OwnerKeys.load(for: owner)
+        XCTAssertTrue(loaded.appKey == original.appKey && loaded.authKeyHex == original.authKeyHex)
+        XCTAssertThrowsError(try OwnerKeys.load(for: owner + "-other")) {
+            guard case AppIssue.missingKeys = $0 else { return XCTFail("Expected a missing entry") }
+        }
+        let updated = OwnerKeys(appKey: String(original.appKey.reversed()), authKeyHex: original.authKeyHex)
+        try updated.save(for: owner)
+        XCTAssertTrue(try OwnerKeys.load(for: owner).appKey == updated.appKey)
+    }
+
+    @MainActor
+    func testBluetoothSettingsRemainAvailableUntilAccessIsRestored() async {
+        let model = NoteModel()
+        XCTAssertTrue(model.checkBluetoothAccess(.notDetermined))
+        for state in [CBManagerAuthorization.denied, .denied, .restricted] {
+            XCTAssertFalse(model.checkBluetoothAccess(state))
+            XCTAssertTrue(model.bluetoothIssue)
+            XCTAssertNotNil(model.notice)
+        }
+        XCTAssertTrue(model.checkBluetoothAccess(.allowedAlways))
+        XCTAssertFalse(model.bluetoothIssue)
+        XCTAssertNil(model.notice)
+    }
+
     func testReadyFileLoadsItsCredentialsWithoutPuttingThemInTheAddress() throws {
         let payload = Data(#"{"url":"ws://127.0.0.1:47821/","token":"synthetic-test-token"}"#.utf8)
         let details = try BridgeDetails(data: payload)

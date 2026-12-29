@@ -24,12 +24,13 @@ struct OwnerKeys: Codable {
         query[kSecReturnData] = true
         query[kSecMatchLimit] = kSecMatchLimitOne
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { throw AppIssue.keychain }
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { throw AppIssue.missingKeys }
+        guard status == errSecSuccess, let data = result as? Data else { throw AppIssue.keychain }
         return try JSONDecoder().decode(Self.self, from: data)
     }
 
-    private static func query(for owner: String) -> [CFString: Any] {
+    static func query(for owner: String) -> [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: "dev.h82.note.example.owner-keys",
@@ -69,6 +70,7 @@ struct BridgeDetails: Decodable {
 
 enum AppIssue: Error {
     case bridgeDetails
+    case missingKeys
     case keychain
     case playback
     case localImport

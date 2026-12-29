@@ -35,6 +35,20 @@ At `b9d01be` the [Ubuntu job](https://github.com/hyperlapse122/genspark-note/act
 
 Install both local commands with `cargo install --locked --path crates/note-emulator` and `cargo install --locked --path crates/note-firmware`. The isolated test used `--debug --root` with a temporary installation. The installed model started on an ephemeral port, denied an unauthenticated status request and invalid control, then recorded, advanced virtual time, stopped and served events. SIGTERM exited cleanly. The installed firmware preflight rejected missing, empty, remote and nonempty unsupported inputs without printing a bridge endpoint. Four automated preflight tests also passed.
 
+## CI after the recovery fix
+
+The checks below ran on [ff26505](https://github.com/hyperlapse122/genspark-note/commit/ff265058a56ea807f85856faa295d5d976937e87). All three native jobs formatted and linted the workspace, built the Rust desktop example and ran `cargo test --locked --workspace`. The owner-credential test was excluded on every OS.
+
+| Runner | Expected | Evidence |
+| --- | --- | --- |
+| [Ubuntu](https://github.com/hyperlapse122/genspark-note/actions/runs/52566863443/job/162648348611) | Reconcile the paused and replacement cases, compare the 160 paths, validate source packaging and decode all reference files | 66 passed. The three offline-stop cases, inventory check, package check and audio checks passed. |
+| [Windows](https://github.com/hyperlapse122/genspark-note/actions/runs/52566863443/job/162648348613) | Build the WinRT and WLAN paths and run the workspace | 67 passed, including all three offline-stop cases. |
+| [macOS](https://github.com/hyperlapse122/genspark-note/actions/runs/52566863443/job/162648348783) | Build the Apple desktop paths and run the workspace | 66 passed, including all three offline-stop cases. |
+| [Android API 35 x86_64](https://github.com/hyperlapse122/genspark-note/actions/runs/52566863443/job/162648348229) | `scripts/test-android-bridge.sh` installs both APKs and runs the standalone playback and shared-host tests | The Android package check passed. AndroidJUnitRunner returned `OK (2 tests)` for `PublishedBridgeTest`. The standalone test started playback. |
+| [iOS 26.2, iPhone 16e Simulator](https://github.com/hyperlapse122/genspark-note/actions/runs/52566863156/job/162648347908) | `scripts/test-ios-bridge.sh` runs the selected shared-host test and checks its completion file | The Apple package check and 54 audio tests passed. `testSharedHostRecoveryAndTransfer` ran in 14.324 seconds with zero failures. The test converted the Ogg copy to CAF, prepared playback and checked for positive duration. |
+
+Both mobile runners used the installed SDK and a second bridge handle to the same host model. A device button started recording. The session lost the link, reconnected and stopped the recording. The model interrupted Wi-Fi after one 8,192-byte packet. Each test required a Wi-Fi event, a BLE width probe for packet 1 and then packet 9, followed by a byte-for-byte comparison with a second BLE-only import. See the [Android assertions](../../android/app/src/androidTest/kotlin/dev/h82/note/example/PublishedBridgeTest.kt) and [iOS assertions](../../apple/Example/NoteExampleTests/HostBridgeTests.swift). These are protocol-model results. The firmware and physical-radio gates remain open.
+
 ## Audio reference
 
 `bash scripts/check-audio.sh` with FFmpeg 9.1 passed. Both original fixtures are byte-identical to the baseline. The script uses the independent expected JSON to check lengths, SHA-256 values, expected packet ranges and decoded sample counts. A torn partial file recovered to 50 packets and decoded to one second.
@@ -61,16 +75,30 @@ The interactive builds preceded the final universal repackaging and some subsequ
 
 Initial Apple staging used colliding module maps. Each static framework now owns its module map. Passing both platform deployment variables to Xcode caused a TAPI failure. Scoping them to Cargo resolved it. Overlapping Android Gradle builds caused incremental-cache errors. A serial rebuild passed.
 
-The [Apple job at b9d01be](https://github.com/hyperlapse122/genspark-note/actions/runs/52563056546/job/162635067979) stopped before XCTest. Xcode looked for the iPhone 16e on the latest runtime, but the runner listed that model only on iOS 26.2. The new selector picked the exact 26.2 simulator from 67 anonymized destination rows and rejected a list containing only ineligible phones and other devices. The test now reads command arguments through the authenticated test bridge. Both local consumers passed with rebuilt packages and observed BLE packet 1 for the width probe followed by packet 9 after a single 8,192-byte Wi-Fi packet. Both mobile test bundles compiled. The mobile runs must establish that sequence independently.
+The [Apple job at b9d01be](https://github.com/hyperlapse122/genspark-note/actions/runs/52563056546/job/162635067979) stopped before XCTest. Xcode looked for the iPhone 16e on the latest runtime, but the runner listed that model only on iOS 26.2. The new selector picked the exact 26.2 simulator from 67 anonymized destination rows and rejected a list containing only ineligible phones and other devices. The test now reads command arguments through the authenticated test bridge. Both local consumers passed with rebuilt packages and observed the same packet sequence as the mobile CI jobs.
 
-A separate macOS arm64 diagnostic used an isolated Swift package with the unchanged `ConnectionDetails.swift` in the `NoteExample` target and `HostBridgeTests.swift` in its test target. It linked the staged SDK and bridge with NoteAudio. With a fresh `note-emulator --port 0`, the same private configuration and completion file variables as the iOS runner, `xcrun swift test --filter HostBridgeTests` passed one test in 2.761 seconds and wrote the completion file. This covered the event sequence, byte comparison and CAF playback preparation on macOS. The iOS sandbox and simulator routing still need their own run.
+A separate macOS arm64 diagnostic used an isolated Swift package with the unchanged `ConnectionDetails.swift` in the `NoteExample` target and `HostBridgeTests.swift` in its test target. It linked the staged SDK and bridge with NoteAudio. With a fresh `note-emulator --port 0`, the same private configuration and completion file variables as the iOS runner, `xcrun swift test --filter HostBridgeTests` passed one test in 2.761 seconds and wrote the completion file. This covered the event sequence, byte comparison and CAF playback preparation on macOS.
 
 The source guard rejected the ignored `.local` evidence directory in the development checkout. Keeping that guard unchanged, a clean export of the staged fix passed `python3 scripts/check-pack.py source`, the notice check, formatting, Clippy, all 66 ordinary macOS workspace tests and the FFmpeg checks. The checkout with Git history also passed the original 160-file comparison.
 
+Provisioning on the leased Android device failed with `run-as: unknown package: dev.h82.note.example`. The leased iOS Simulator ran the app, but local Xcode exposed only a generic destination. The successful shared-host results above come from separate CI devices. See the [iOS shared-host runner](../ios-bridge-test.md).
+
+## App lifecycle and permissions
+
+The following checks used disposable simulator leases and public synthetic input. Both apps were built from `ff26505`. The app relaunches below took place after saving the recording. The SDK tests for an unfinished recording use a separate host that stays alive through the client restart.
+
+| App | Procedure | Observed |
+| --- | --- | --- |
+| Android 37, Pixel 9 | Start the embedded model, record, go Home and reopen. Stop, import over BLE, play, relaunch and switch owners. | Pause and Stop were available on return. The playback control changed to Stop playback. On relaunch the original owner saw the saved item. A different owner saw no item. Switching back restored the original list. |
+| Android 37, separate Pixel 9 lease | Configure the Bluetooth source with test keys. Deny Nearby devices at the first scan, open app permissions, allow Nearby devices and return. | The denial exposed the settings button. Granting access cleared the message and restored the scan action. No physical recorder was selected. |
+| iOS 27.3, iPhone 18 Pro | Start the embedded model, record, go Home and reopen. Stop, import over BLE, relaunch, reselect the model, play and switch owners. | The same filename advanced from 512 to 1,638 Opus packets. The app verified a 71 kB copy. After relaunch the saved item played, disappeared for another owner and reappeared for the original owner. |
+| iOS 27.3, iPhone 18 Pro | Enter public test values for the Bluetooth source, relaunch and try scanning. | With simulator signing disabled the setup incorrectly requested both keys again. Rebuilding the same sources with Xcode's local signing allowed setup and restored the Bluetooth owner on relaunch. The simulator reported an unsupported connection at scan time. It showed no Bluetooth permission prompt. |
+
+The simulator build now retains local signing and distinguishes a missing Keychain item from a storage error. The iOS tests use synthetic authorization states to exercise the Settings action and a disposable Keychain entry to check the signed test host. Refer to the [full simulator runner](../ios-bridge-test.md) for reproduction. These tests were added after the `ff26505` run above.
+
 ## Outstanding gates
 
-- Repeat the mobile packet checks on the latest packages. Provisioning on the leased Android device failed with `run-as: unknown package: dev.h82.note.example`, so the Android result above comes from a fresh CI emulator. The leased iOS Simulator ran the app, but local Xcode exposed only a generic destination. The [iOS shared-host test](../ios-bridge-test.md) requires an addressable simulator with host loopback and private file access.
-- Verify process restart and background transitions, denial recovery and owner switching in the latest packaged apps. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
+- The iOS Bluetooth system dialog and Settings transition require a radio-capable device. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
 - No authorized bootable SKU 602 firmware image, version, digest, CPU or board description was found. [Official update instructions](https://shop.genspark.ai/blogs/secondbrain-note/how-do-i-update-my-device-firmware) apply to the phone and paired recorder. There is no verified host acquisition route. All five [firmware gates](../firmware.md#verify-execution) remain open on this Draft. No firmware or derived data was committed.
 - No actual radio pass is claimed. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers only the physical SecondBrain Note tests.
 

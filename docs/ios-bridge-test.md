@@ -14,6 +14,13 @@ then converts the verified Ogg file to CAF and prepares an `AVAudioPlayer`.
 A passing test establishes these results for the software model. It does not
 establish physical radio behavior or manufacturer firmware execution.
 
+The runner executes the full `NoteExampleTests` bundle. Besides the shared
+host, it covers ready-file validation, a standalone import, Bluetooth access
+decisions and Keychain save, load, update and owner isolation. The Keychain
+test uses public test values with a fresh account name and
+[deletes only that entry](https://developer.apple.com/documentation/security/secitemdelete(_:))
+on completion. Build for the simulator with Xcode's default local signing.
+
 ## Run
 
 Build the packages and the example test bundle on a Mac with Xcode, XcodeGen,
@@ -44,7 +51,7 @@ model's loopback TCP ports. The runner terminates the model and removes both
 temporary files on exit. The test deletes its own recording directories even
 if an assertion fails. Each invocation has its own model and port.
 
-Running the ordinary Xcode test suite without the runner skips this test because
+Running the ordinary Xcode test suite without the runner skips the shared-host test because
 it lacks host connection details. The runner checks a completion marker so a
 skipped or missing test cannot be reported as a pass. Review the Xcode test
 result for the test name and a passing status. A simulator that cannot access
