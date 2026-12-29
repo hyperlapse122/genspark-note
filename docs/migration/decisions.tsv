@@ -1,0 +1,11 @@
+ts	phase	decision	why	evidence	result
+2026-12-30T00:33+09:00	baseline	Start with the current branch	Remote main and HEAD both pointed to the requested commit	docs/migration/files.tsv	160 files tracked
+2026-12-30T00:36+09:00	baseline	Run the JS, Swift and Kotlin tests before removal	Resolve disagreements using observable behavior	docs/migration/verification.md	Keep zero battery, distinguish interrupted and ended states, use original fixture hashes
+2026-12-30T00:39+09:00	boundary	Export one session and a platform transport	Keep native permissions and radio ownership outside the codec	docs/usage.md	One UniFFI version drives Kotlin and Swift
+2026-12-30T00:43+09:00	recovery	Checkpoint synced bytes and validate overlap	Packet widths and file numbers change across transports	crates/note-sdk/src/storage/tests.rs	Resume in either direction
+2026-12-30T00:51+09:00	firmware	Reject unknown local images	No authorized local image and verified board combination	docs/firmware.md	Execution blocked on this Draft
+2026-12-30T00:56+09:00	model	Separate the model engine and test adapters from production	No recorder keys required by ordinary consumers	scripts/check-pack.py	Production graph and archives checked
+2026-12-30T01:03+09:00	recovery	Require identity before adopting a prior take	New owner received eight packets and offline stop could remain unresolved	crates/note-sdk/tests/recorder.rs	Both regressions passed
+2026-12-30T01:09+09:00	packaging	Use static Apple frameworks with private module maps	Shared module map destinations collided	scripts/apple.sh	Device and simulator links succeeded
+2026-12-30T01:14+09:00	apps	Display original name from metadata instead of the disk hash	Users must recognize their imported recording	apple/Example/NoteExample/LocalRecordings.swift	Storage paths unchanged
+2026-12-30T01:21+09:00	checks	Keep firmware and mobile host verification open	Standalone app evidence cannot prove the other paths	docs/migration/verification.md	Physical radio checks tracked separately in issue 7
