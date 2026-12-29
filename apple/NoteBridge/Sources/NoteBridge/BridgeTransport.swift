@@ -30,6 +30,7 @@ public final class BridgeTransport: Transport, Sendable {
 
     public func control(json: String) -> String { bridge.control(json: json) }
     public func status() -> String { bridge.status() }
+    public func events(since: UInt64) -> String { bridge.events(since: since) }
 
     private func call<T>(
         failure: NoteError = .Disconnected, _ work: () throws -> T

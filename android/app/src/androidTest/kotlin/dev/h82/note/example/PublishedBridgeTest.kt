@@ -9,6 +9,7 @@ import dev.h82.note.testing.BridgeTransport
 import dev.h82.note.testing.TestKeys
 import java.io.File
 import java.util.zip.CRC32
+import org.json.JSONArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +88,15 @@ class PublishedBridgeTest {
                             assertEquals(file.size, raw.size.toULong())
                             assertEquals(file.crc, CRC32().apply { update(raw) }.value.toUInt())
                             assertTrue(File(requireNotNull(result.oggPath)).isFile)
+                            val events = JSONArray(control.events(0u))
+                            val log = (0 until events.length()).map { events.getJSONObject(it) }
+                            assertTrue(log.any { it.optString("kind") == "wifi" && it.optBoolean("on") })
+                            val requests = log.filter { it.optString("kind") == "command" && it.optBoolean("handled") }
+                                .map { it.getString("command").split('#') }
+                                .filter { it.first() == "opusfile" }
+                                .map { it[3].toInt() }
+                            // Probe the BLE width, then resume after one 8,192-byte Wi-Fi packet.
+                            assertEquals(listOf(1, 9), requests.take(2))
                             session.unsubscribe()
                             session.disconnect()
                             BridgeTransport(details.url, details.token).use { separate ->

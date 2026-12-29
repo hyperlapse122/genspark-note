@@ -97,6 +97,8 @@ class PublishedSdkTest {
             assertTrue(result.verified)
             assertFalse(result.restoreFailed)
             assertTrue(device.status().contains("\"wifi\":false"))
+            val requests = Regex("opusfile#0#0#([0-9]+)#0#0").findAll(transport.events(0u))
+            assertEquals(listOf(1, 9), requests.take(2).map { it.groupValues[1].toInt() }.toList())
             val raw = Files.readAllBytes(Path.of(result.rawPath))
             assertEquals(file.size, raw.size.toULong())
             assertNotNull(file.crc)
@@ -165,6 +167,7 @@ class PublishedSdkTest {
     fun unauthorizedBridgeAndRejectedDeviceKeyAreDistinct() = withRecorder { device, transport, directory ->
         BridgeTransport(device.url(), "invalid").use { denied ->
             assertThrows(NoteException.Disconnected::class.java) { denied.scan(100u) }
+            assertTrue(denied.events(0u).contains("\"error\""))
         }
         Session(transport, "wrong-key", directory.toString(), "fedcba9876543210", TestKeys.AUTH_KEY_HEX).use { session ->
             val scan = session.scan(300u).single()

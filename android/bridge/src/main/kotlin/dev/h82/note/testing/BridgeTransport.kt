@@ -38,6 +38,7 @@ class BridgeTransport(url: String, token: String) : Transport, AutoCloseable {
 
     fun control(json: String): String = transportCall { bridge.control(json) }
     fun status(): String = transportCall { bridge.status() }
+    fun events(since: ULong): String = transportCall { bridge.events(since) }
 
     companion object {
         private inline fun <T> transportCall(action: () -> T): T = try {

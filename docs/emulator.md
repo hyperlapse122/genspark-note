@@ -85,7 +85,11 @@ stored files. It also reports `capacityKB`, `freeKB`, `clockMs`, `virtualTime`,
 and the remaining fault settings. `GET /events?since=12` returns events with
 a sequence greater than 12. Omit `since` to read the available history. The
 session retains its latest 1,000 events. A command event omits the binary
-arguments to the authentication commands.
+arguments to the authentication commands. On a test bridge instance named
+`control`, use `control.events(0u)` in Kotlin or `control.events(since: 0)`
+in Swift. Pass the last observed sequence number to request newer events.
+An empty array means the client is up to date. A failed request returns a
+JSON object containing an `error` field.
 
 `POST /control` takes one command in each JSON object and returns the new
 status. The Rust `control(String)` method uses the same commands.

@@ -46,8 +46,16 @@ fn bridge_exposes_gatt_and_controls_the_host_device() {
     assert_eq!(bridge.battery(), Some(42));
     assert_eq!(json(bridge.status())["battery"], 42);
 
+    let events = json(bridge.events(0));
+    let cursor = events.as_array().unwrap().last().unwrap()["seq"]
+        .as_u64()
+        .unwrap();
+    assert!(json(bridge.events(cursor)).as_array().unwrap().is_empty());
     assert!(json(device.control(r#"{"dropLink":true}"#.into()))["error"].is_null());
     assert_eq!(bridge.receive(1000), Err(BridgeError::Connection));
+    let events = json(bridge.events(cursor));
+    assert_eq!(events[0]["kind"], "disconnected");
+    assert_eq!(events[0]["seq"], cursor + 1);
     assert_eq!(bridge.connect(found[0].handle.clone()).unwrap(), 514);
     bridge.disconnect();
     assert_eq!(json(device.status())["link"], "none");
@@ -73,6 +81,7 @@ fn sessions_are_isolated_and_tokens_stay_out_of_errors() {
     let response = unauthorized.control(r#"{"battery":35}"#.into());
     assert!(!response.contains(&token));
     assert!(json(response)["error"].is_string());
+    assert!(json(unauthorized.events(0))["error"].is_string());
     assert_eq!(json(second.status())["battery"], 87);
 
     assert_eq!(

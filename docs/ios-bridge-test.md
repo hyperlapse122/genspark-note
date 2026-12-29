@@ -6,8 +6,10 @@ presses the modeled device button and inspects the same host state.
 
 The test starts a recording with the modeled button, observes audio, drops the
 connection, reconnects, and stops the recording. It interrupts Wi-Fi after one
-packet, checks for both Wi-Fi and Bluetooth file commands in the host events,
-and compares the resumed raw file with a separate Bluetooth-only download. It
+packet and reads the host events with `BridgeTransport.events(since: 0)`.
+With the model's default packet sizes, BLE requests packet 1 to check its
+width, then packet 9 to continue after the 8,192 bytes saved over Wi-Fi.
+The test compares the result with a separate Bluetooth-only download. It
 then converts the verified Ogg file to CAF and prepares an `AVAudioPlayer`.
 A passing test establishes these results for the software model. It does not
 establish physical radio behavior or manufacturer firmware execution.
@@ -23,12 +25,14 @@ scripts/apple.sh app
 cargo build --locked -p note-emulator
 scripts/test-ios-bridge.sh \
   target/apple/DerivedData/Build/Products/NoteExample_iphonesimulator27.3-arm64-x86_64.xctestrun \
-  'platform=iOS Simulator,name=iPhone 18 Pro'
+  'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.3'
 ```
 
 Use the actual `.xctestrun` filename produced by Xcode for the installed SDK
-and architecture. A CI job can use the same commands with an available iOS
-Simulator destination. `scripts/apple.sh app` must run after changing the test
+and architecture. Select a matching device and OS from
+`xcodebuild -project apple/Example/NoteExample.xcodeproj -scheme NoteExample -showdestinations`.
+CI uses the ID of a listed iPhone simulator so Xcode cannot pair an older
+model name with a different runtime. `scripts/apple.sh app` must run after changing the test
 source so the generated Xcode project includes it.
 
 The runner starts `note-emulator --port 0` with its public test keys and a

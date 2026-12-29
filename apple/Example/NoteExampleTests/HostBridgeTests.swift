@@ -7,7 +7,7 @@ import XCTest
 @testable import NoteExample
 
 final class HostBridgeTests: XCTestCase {
-    func testSharedHostRecoveryAndTransfer() async throws {
+    func testSharedHostRecoveryAndTransfer() throws {
         guard let detailsFile = ProcessInfo.processInfo.environment["NOTE_TEST_BRIDGE_FILE"] else {
             throw XCTSkip("Set NOTE_TEST_BRIDGE_FILE through the host bridge test runner.")
         }
@@ -44,9 +44,18 @@ final class HostBridgeTests: XCTestCase {
         XCTAssertFalse(recovered.restoreFailed)
         let recoveredBytes = try Data(contentsOf: URL(fileURLWithPath: recovered.rawPath))
         XCTAssertEqual(UInt64(recoveredBytes.count), recording.size)
-        let events = try await hostEvents(details)
+        let data = Data(control.events(since: 0).utf8)
+        let events = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
         XCTAssertTrue(events.contains { $0["kind"] as? String == "wifi" && $0["on"] as? Bool == true })
-        XCTAssertTrue(events.contains { $0["kind"] as? String == "command" && $0["command"] as? String == "opusfile" })
+        let requests = events.compactMap { event -> Int? in
+            guard event["kind"] as? String == "command", event["handled"] as? Bool == true,
+                  let command = event["command"] as? String else { return nil }
+            let fields = command.split(separator: "#")
+            guard fields.count == 6, fields[0] == "opusfile" else { return nil }
+            return Int(fields[3])
+        }
+        // Probe the BLE width, then resume after the 8,192 bytes saved over Wi-Fi.
+        XCTAssertEqual(Array(requests.prefix(2)), [1, 9])
 
         session.disconnect()
         let referenceTransport = try BridgeTransport(url: details.url, token: details.token)
@@ -96,17 +105,5 @@ final class HostBridgeTests: XCTestCase {
             if predicate(state) { return state }
         } while ContinuousClock.now < deadline
         throw NoteError.NoReply
-    }
-
-    private func hostEvents(_ details: BridgeDetails) async throws -> [[String: Any]] {
-        var components = try XCTUnwrap(URLComponents(string: details.url))
-        components.scheme = "http"
-        components.path = "/events"
-        components.queryItems = [URLQueryItem(name: "since", value: "0")]
-        var request = URLRequest(url: try XCTUnwrap(components.url))
-        request.setValue("Bearer \(details.token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
     }
 }

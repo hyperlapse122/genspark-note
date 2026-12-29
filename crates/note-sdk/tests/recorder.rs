@@ -351,10 +351,29 @@ fn offline_stop_matches_paused_take_and_never_a_replacement() {
     for action in ["stop", "start"] {
         server.control(json!({"press":action}).to_string()).unwrap();
     }
+    let events: Vec<Value> = serde_json::from_str(&server.events(0)).unwrap();
+    let before_reconnect = events.last().unwrap()["seq"].as_u64().unwrap();
     let new_state = s.reconnect().unwrap();
+    assert!(new_state.connected);
     assert_eq!(new_state.packets, 0);
+    assert!(new_state.file.is_none());
     assert_eq!(s.stop().unwrap_err(), E::Permission);
+    assert_eq!(s.inventory().unwrap_err(), E::Busy);
+    let events: Vec<Value> = serde_json::from_str(&server.events(before_reconnect)).unwrap();
+    assert!(events.iter().any(|event| event["kind"] == "authenticated"));
+    assert!(!events.iter().any(|event| {
+        event["command"]
+            .as_str()
+            .is_some_and(|cmd| cmd == "getlist" || cmd.starts_with("record#0#"))
+    }));
     assert!(status(&server)["recording"].is_object());
+    s.disconnect();
+    server.control(json!({"press":"stop"}).to_string()).unwrap();
+    drop(s);
+    let restored = session(&server, &dir, "owner");
+    connect(&restored);
+    assert_eq!(restored.snapshot().phase, "idle");
+    assert!(server.events(before_reconnect).contains("\"getlist\""));
 }
 
 #[test]

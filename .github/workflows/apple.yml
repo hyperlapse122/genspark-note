@@ -26,6 +26,10 @@ jobs:
       - name: Exercise the shared host through the iOS test bundle
         run: |
           xcodebuild -project apple/Example/NoteExample.xcodeproj -scheme NoteExample -showdestinations > "$RUNNER_TEMP/devices"
-          phone=$(sed -nE '/platform:iOS Simulator/ s/.*name:(iPhone [^}]*).*/\1/p' "$RUNNER_TEMP/devices" | sed -n '1s/ *$//p')
-          test -n "$phone"
-          scripts/test-ios-bridge.sh target/apple/DerivedData/Build/Products/NoteExample_iphonesimulator*.xctestrun "platform=iOS Simulator,name=$phone"
+          phone=$(sed -nE '/Ineligible destinations/q
+            /platform:iOS Simulator,.*name:iPhone /s/.*id:([[:xdigit:]-]{36}),.*/\1/p' "$RUNNER_TEMP/devices" | sed -n '1p')
+          if [[ -z "$phone" ]]; then
+            echo "::error::No available iPhone simulator for NoteExample"
+            exit 1
+          fi
+          scripts/test-ios-bridge.sh target/apple/DerivedData/Build/Products/NoteExample_iphonesimulator*.xctestrun "platform=iOS Simulator,id=$phone"

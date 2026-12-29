@@ -118,7 +118,7 @@ adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-android
 adb shell am instrument -w dev.h82.note.example.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-The test uses a bridge control handle and a separate SDK session connected to the same model. It starts from the modeled button, drops the link, reconnects, ends the recording, interrupts Wi-Fi after one packet, and checks the imported length and CRC. Start a fresh host per run so the test starts with an empty recorder.
+The test uses a bridge control handle and a separate SDK session connected to the same model. It starts from the modeled button, drops the link, reconnects, ends the recording, interrupts Wi-Fi after one packet, and checks the imported length and CRC. With the model's default packet sizes, `control.events(0u)` must show a BLE probe for packet 1 followed by a request for packet 9, just past the 8,192 bytes saved over Wi-Fi. The test compares the file with a separate BLE download. Start a fresh host per run so the test starts with an empty recorder.
 
 The local test also prepares and starts the verified Ogg in Android's media player. To run this case without a host, select it directly.
 

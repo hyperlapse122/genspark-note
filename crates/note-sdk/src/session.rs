@@ -72,14 +72,20 @@ struct State {
 
 impl State {
     fn snapshot(&self) -> Snapshot {
+        // A pending take stays on disk, but it is not the live recorder stream.
+        let take = if self.foreign_take {
+            &Take::default()
+        } else {
+            &self.take
+        };
         Snapshot {
             connected: self.connected,
             battery: self.battery,
             label: self.label.clone(),
-            phase: self.take.phase.name().into(),
-            quality: self.take.quality,
-            file: self.take.file.clone(),
-            packets: self.take.packets,
+            phase: take.phase.name().into(),
+            quality: take.quality,
+            file: take.file.clone(),
+            packets: take.packets,
             progress: self.progress,
             restore_failed: self.restore_failed,
         }
@@ -373,7 +379,11 @@ impl Session {
                 break;
             }
         }
-        if self.state().awaiting_identity {
+        let check_inventory = {
+            let s = self.state();
+            s.awaiting_identity && !s.foreign_take
+        };
+        if check_inventory {
             if let Some(name) = pending.file.as_deref() {
                 if self.completed_take(name)? {
                     self.finish()?;
@@ -385,10 +395,16 @@ impl Session {
 
     fn reconcile(&self, frame: Frame) -> Result<(), E> {
         if let Frame::Record(1..=3, Some(name), _) = &frame {
-            let pending = self.state().take.clone();
-            if pending.phase == Phase::Ending && pending.file.as_ref() == Some(name) {
-                self.state().awaiting_identity = false;
-                return self.command(0, pending.quality).map(|_| ());
+            let mut s = self.state();
+            if s.awaiting_identity
+                && !s.foreign_take
+                && s.take.phase == Phase::Ending
+                && s.take.file.as_ref() == Some(name)
+            {
+                s.awaiting_identity = false;
+                let quality = s.take.quality;
+                drop(s);
+                return self.command(0, quality).map(|_| ());
             }
         }
         self.handle(frame)

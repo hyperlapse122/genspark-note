@@ -64,6 +64,10 @@ final class NoteConsumerTests: XCTestCase {
             try assertImport(result, matches: file)
             XCTAssertFalse(result.restoreFailed)
             XCTAssertEqual(try status(transport)["wifi"] as? Bool, false)
+            let data = Data(transport.events(since: 0).utf8)
+            let log = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+            let requests = log.compactMap { $0["command"] as? String }.filter { $0.hasPrefix("opusfile#") }
+            XCTAssertEqual(Array(requests.prefix(2)), ["opusfile#0#0#1#0#0", "opusfile#0#0#9#0#0"])
         }
     }
 

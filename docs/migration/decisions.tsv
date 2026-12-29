@@ -9,3 +9,5 @@ ts	phase	decision	why	evidence	result
 2026-12-30T01:09+09:00	packaging	Use static Apple frameworks with private module maps	Shared module map destinations collided	scripts/apple.sh	Device and simulator links succeeded
 2026-12-30T01:14+09:00	apps	Display original name from metadata instead of the disk hash	Users must recognize their imported recording	apple/Example/NoteExample/LocalRecordings.swift	Storage paths unchanged
 2026-12-30T01:21+09:00	checks	Keep firmware and mobile host verification open	Standalone app evidence cannot prove the other paths	docs/migration/verification.md	Physical radio checks tracked separately in issue 7
+2026-12-30T01:38+09:00	recovery	Defer inventory during an unrelated live take	The first audio burst raced a file-list request after reconnect	crates/note-sdk/tests/recorder.rs	Linux reproduced Busy and passed after the fix
+2026-12-30T01:41+09:00	checks	Check the first two BLE packet requests after Wi-Fi loss	Final bytes alone cannot distinguish resumption from a full restart	docs/migration/verification.md	Both installed host consumers observed packets 1 and 9

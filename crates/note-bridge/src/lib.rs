@@ -151,7 +151,7 @@ impl Bridge {
             .header("Authorization", self.authorization.clone())
             .header("Content-Type", "application/json")
             .send(json.as_bytes());
-        read_http(response)
+        read_http(response, Value::is_object)
     }
 
     /// Fetches the emulator's JSON status. A failed request returns a JSON error object.
@@ -161,7 +161,17 @@ impl Bridge {
             .get(format!("http://{}/status", self.address))
             .header("Authorization", self.authorization.clone())
             .call();
-        read_http(response)
+        read_http(response, Value::is_object)
+    }
+
+    /// Fetches events after a sequence number, or a JSON error object on failure.
+    pub fn events(&self, since: u64) -> String {
+        let response = self
+            .http
+            .get(format!("http://{}/events?since={since}", self.address))
+            .header("Authorization", self.authorization.clone())
+            .call();
+        read_http(response, Value::is_array)
     }
 }
 
@@ -232,7 +242,10 @@ fn local_address(url: &str) -> Result<SocketAddr, BridgeError> {
     Ok(SocketAddr::new(ip, uri.port_u16().unwrap_or(80)))
 }
 
-fn read_http(response: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> String {
+fn read_http(
+    response: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+    expected: fn(&Value) -> bool,
+) -> String {
     let Ok(mut response) = response else {
         return control_error();
     };
@@ -240,7 +253,7 @@ fn read_http(response: Result<ureq::http::Response<ureq::Body>, ureq::Error>) ->
         return control_error();
     }
     match response.body_mut().read_to_string() {
-        Ok(body) if serde_json::from_str::<Value>(&body).is_ok_and(|value| value.is_object()) => {
+        Ok(body) if serde_json::from_str::<Value>(&body).is_ok_and(|value| expected(&value)) => {
             body
         }
         _ => control_error(),
