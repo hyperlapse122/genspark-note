@@ -42,6 +42,13 @@ CI uses the ID of a listed iPhone simulator so Xcode cannot pair an older
 model name with a different runtime. `scripts/apple.sh app` must run after changing the test
 source so the generated Xcode project includes it.
 
+A [Simlock](https://incubator.callstack.com/simlock/docs/introduction) lease
+keeps its simulators in a separate device set, so `-showdestinations` lists
+only the generic simulator and Xcode cannot find the leased one by ID. With
+Xcode 27 or later, export the lease's `SIMLOCK_IOS_DEVICE_SET` and pass
+`platform=iOS Simulator,id=<device.address>`. The runner gives Xcode that set
+through `-DVTSimulatorSetLocation`.
+
 The runner starts `note-emulator --port 0` with its public test keys and a
 fresh model. It reads the ready line into a private temporary file and injects
 its path into an ephemeral copy of the `.xctestrun` file. The token is never

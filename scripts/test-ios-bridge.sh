@@ -46,7 +46,11 @@ for env in ('EnvironmentVariables', 'TestingEnvironmentVariables'):
 with target.open('wb') as stream:
     plistlib.dump(config, stream)
 PY
+# Xcode finds a simulator leased from Simlock only in the lease's own device set.
+device_set=()
+[[ -z "${SIMLOCK_IOS_DEVICE_SET:-}" ]] || device_set=("-DVTSimulatorSetLocation=$SIMLOCK_IOS_DEVICE_SET")
 xcodebuild test-without-building -xctestrun "$run_file" \
+    ${device_set[@]+"${device_set[@]}"} \
     -destination "$destination" -parallel-testing-enabled NO \
     -only-testing:NoteExampleTests
 
