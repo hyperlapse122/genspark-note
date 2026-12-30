@@ -1,6 +1,6 @@
 # Use a SecondBrain Note from Rust on desktop
 
-The `note-desktop` crate supplies the native transport for `note_sdk::Session`. Build it on Linux, macOS, or Windows with a Bluetooth LE adapter. Enable Wi-Fi on the same computer for imports that use the Note's access point. The recorder used as the migration reference is SecondBrain Note SKU 602, protocol 24.
+The `note-desktop` crate supplies the native transport for `note_sdk::Session`. Build it on Linux, macOS, or Windows with a Bluetooth LE adapter. Enable Wi-Fi on the same computer for imports that use the Note's access point. The recorder used as the migration reference is SecondBrain Note SKU 602, protocol 24. Windows is not a first-tier platform. CI builds and tests it, but it has not been tested with a real recorder.
 
 ## Install the platform prerequisites
 

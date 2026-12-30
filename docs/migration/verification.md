@@ -163,7 +163,35 @@ In the second walk, all 316 live packets are in the stored file. The 243 packets
 
 Two storage tests pause a file packet for 2 and 5.5 seconds. Both fail with the old code.
 
-Restoring a Wi-Fi network that was in use before the transfer, losing the access point during a transfer, Android, Windows and macOS were not tested with a real recorder.
+For the runs below, the computer's Wi-Fi adapter was connected to a network, and the changes after `63de92f` were present unless the table says otherwise. A second saved profile for the same access point stood in for a network that the user picks.
+
+| Procedure | Observed |
+| --- | --- |
+| `note import --wifi`, 39,400 bytes | The adapter was back on the earlier network about 2.5 seconds after it joined the Note. The temporary profile and the recovery record were gone. |
+| Pick another network during the import | At `63de92f` the computer returned to the earlier network, because the picked one was still connecting when the Note was released. After the fix the picked network stayed. The transfer finished over BLE, and the file is identical to the other copies. |
+| `SIGKILL` on the Note's network, then `note recover-wifi` | The computer returned to the earlier network. When another network was picked before the recovery, that network stayed. Both runs removed the record. |
+| Drop the Wi-Fi link after 36,047 of 88,160 bytes | The transfer finished over BLE. The file is identical to an uninterrupted Wi-Fi import, and the earlier network was restored. |
+
+Windows and macOS were not tested with a real recorder.
+
+## Real recorder on Android
+
+The Compose example ran on a Samsung SM-A366N with Android 17, connected to a Wi-Fi network. It was a debug build with the changes after `63de92f`. An uncommitted launch hook passed the owner's keys to the app, which stored them in the Android Keystore. The recorder was already registered and was not bound again. The app was removed from the phone afterwards.
+
+| Procedure | Observed |
+| --- | --- |
+| Refuse and then allow Bluetooth, scan, connect, record, pause, resume and stop | All steps worked. Relaunching the app opened the session with the stored keys. |
+| Record for 45 seconds | At `63de92f` the app read about 10 of the 50 packets per second. After about 30 seconds its queue overflowed, the link closed and the stop failed. After the fix it read about 49 packets per second, and the stop succeeded at once. |
+| Turn Bluetooth off and on during a recording, then reconnect | The session found the same recording. |
+| Import 39,400 bytes over BLE | Identical to the Linux copy |
+| Import over Wi-Fi at `63de92f` | Failed twice. Android's first scan ran before the recorder's network was on. The second one found it 29 seconds after the request, and the SDK gave up at 30 seconds. |
+| Import 93,320 bytes over Wi-Fi after the fix | Android asked for consent after 10 seconds. After consent the file arrived within 9 seconds and was verified. The phone returned to its earlier network, and the session reconnected over BLE. The next import needed no consent and took 12 seconds in all. |
+| Decline Android's prompt | The recorder drops BLE while its network is on, and turns an unused network off after about 90 seconds. The SDK waited for it and finished over BLE 89 seconds after the refusal. The file is identical to the Linux copy. The old limit of about 36 seconds was too short. |
+| Leave the prompt unanswered for 60 seconds | The transfer finished over BLE. The 88,160 byte file is identical to the Linux copy. |
+| Cancel in the app 1.5 seconds after the start | No system prompt appeared, and the session stayed connected. |
+| Play an imported file | Playback started. Nobody checked the sound by ear. |
+
+On Android 13 and later, Nearby devices covers both Bluetooth and Wi-Fi, so Android did not ask a second time.
 
 ## Real recorder on an iPhone
 
@@ -179,6 +207,6 @@ The SwiftUI example ran at `055d026` on a physical iPhone with iOS 27.4 and conn
 
 - The iOS Bluetooth dialog after a refusal and the transition to Settings were not checked on the iPhone. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
 - Only the Rust `Session` has talked to the manufacturer firmware in Renode. The Android and iOS apps have no transport to it. Wi-Fi import and a restart of the recorder are also open in [gates 3 and 4](../firmware.md#verify-execution). The power core is not executed. No firmware, ROM, key or derived data was committed.
-- Only the runs on Linux and the iPhone above used a real recorder. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
+- Only the runs on Linux, Android and the iPhone above used a real recorder. Windows is not a first-tier platform, and no physical test is planned for it. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.

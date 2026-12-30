@@ -38,7 +38,7 @@ There are none. If you find a break that you are not asked to fix, add the rule 
 
 ## Does my change touch this?
 
-Sync commit: `fb78f68`
+Sync commit: `79d0c85`
 
 | Covered file | What to compare |
 | --- | --- |
@@ -71,7 +71,7 @@ When you change the behavior on purpose, change the rule in `World::check` or in
 ## Not covered
 
 - **A switch in the instant between `elsewhere` and `rejoin`.** No system offers a connect that applies only if nothing changed, so the harness does not count it.
-- **A connection that is still being set up.** On Linux and Windows, `elsewhere` counts only an established connection. After the Note is released, NetworkManager can start to connect to any saved network by itself, and that is not the user's choice.
+- **A connection that is still being set up.** On Windows, `elsewhere` counts only an established connection. On Linux, it also counts a connection that was in progress when `release` was called. One that starts after the release does not count, because NetworkManager can connect to any saved network by itself.
 - **Power loss.** The order of `sync_all` calls is not checked, and `restore` does not sync the directory after it removes the record.
 - **File errors.** A full disk or a damaged record is not simulated.
 - **The drivers themselves**, NetworkManager, CoreWLAN and WLAN. The harness assumes that a join in progress ends with its process.
