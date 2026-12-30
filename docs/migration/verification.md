@@ -188,7 +188,9 @@ The desktop example ran on macOS 27.4 arm64 with the same recorder, as an ad-hoc
 | `SIGINT` just after the transfer started | The process ended 0.6 seconds later with the same clean state. |
 | Connect, disconnect and connect again in one process | The second connection took 5 seconds, including the new scan. |
 
-The change that waits for macOS's first Bluetooth prompt came after these runs. An import that starts on another Wi-Fi network was not repeated with the final code, and the BLE fallback after a failed Wi-Fi join was not repeated on macOS.
+At `1da4050`, the first scan of a new app bundle continued after Bluetooth was allowed about 13 seconds into the prompt. Without an answer it ended after 60 seconds with `Permission or consent required`. Before that change it gave up after 8 seconds and said that the recorder did not reply.
+
+An import that starts on another Wi-Fi network was not repeated with the final code, and the BLE fallback after a failed Wi-Fi join was not repeated on macOS.
 
 Windows was not tested with a real recorder.
 
@@ -220,6 +222,18 @@ The SwiftUI example ran at `055d026` on a physical iPhone with iOS 27.4 and conn
 | Import seven recordings of 10,160 to 258,760 bytes over BLE | The app marked all seven as verified, and FFmpeg decoded each to the end. The three that Linux had also imported have the same size and CRC-32 there. One of them is the 258,760 byte file with packets of 24,480 bytes. |
 | Look for leftovers after the test | No partial files and no crash report. The app process was still the one started before the manual test, and its recording state was idle. |
 | Scan, record, pause, resume, stop, play, use the recorder's button, carry the recorder away and reconnect | The owner did this by hand and reported that everything seemed to work. No log of these steps exists. |
+
+Wi-Fi import was tested later on an iPhone with iOS 27.4, with a development profile that has the Hotspot Configuration capability. The debug build had an uncommitted hook that started each import and logged times and byte counts. The iPhone was not connected to another Wi-Fi network. Except in the first run after the fix, a temporary UI test answered the dialogs.
+
+| Procedure | Observed |
+| --- | --- |
+| Import 88,160 bytes over Wi-Fi at `1da4050` | iOS reported success after 4 seconds, but the iPhone got no address on the recorder's network and showed that it could not join. The import finished over BLE after 99.5 seconds. Another run at this commit also got no address, but the recorder was reset during it. |
+| The same import three times after the fix | Each needed one request to iOS, received about 95 KB over Wi-Fi and took 12 to 15 seconds. All three files are identical to the copies from the other computers. |
+| Press Cancel in the dialog of iOS | The import finished over BLE after 99 seconds with the same file. |
+| Cancel in the app before the dialog | The import ended at once, no dialog appeared, and the next import worked. |
+| Look for leftovers | No Wi-Fi configuration of the app remained after any run. |
+
+The fix waits 3 seconds for the recorder's network before it asks iOS to join, and checks that the Wi-Fi address changed. No run needed the second request that follows after 8 seconds without an address. Moving from another Wi-Fi network to the recorder and cancelling in the app while the dialog is open were not tested. If iOS never answers a request, further Wi-Fi joins return `Busy` until the app restarts.
 
 ## Outstanding gates
 
