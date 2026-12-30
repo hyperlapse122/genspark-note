@@ -1,2 +1,4 @@
 [tools]
 rust = "1.99.1"
+node = "24.24.0"
+"npm:@sentry/dotagents" = "3.5.0"

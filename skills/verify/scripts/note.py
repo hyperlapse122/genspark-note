@@ -18,10 +18,11 @@ import sys
 import time
 import urllib.request
 
-ROOT = pathlib.Path(__file__).resolve().parents[4]
+# This file also runs from the copy that dotagents installs, which is one directory deeper.
+ROOT = next(path for path in pathlib.Path(__file__).resolve().parents if (path / "agents.toml").is_file())
 BUILD = ROOT / "target/verify/build"
 RUN = ROOT / "target/verify" / os.environ.get("NOTE_VERIFY_RUN", "default")
-DRIVER = ROOT / ".claude/skills/verify/driver/Cargo.toml"
+DRIVER = ROOT / "skills/verify/driver/Cargo.toml"
 
 
 def revision() -> str:

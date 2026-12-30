@@ -2,10 +2,10 @@ node_modules/
 dist/
 *.tgz
 .env*
+agents.lock
+.agents/.gitignore
 /.agents/skills/
-/.claude/skills/*
-!/.claude/skills/verify/
-!/.claude/skills/wifi-recovery/
+/.claude/skills
 __pycache__/
 /.agent/skills/
 /.cursor/skills/

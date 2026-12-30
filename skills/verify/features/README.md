@@ -4,13 +4,13 @@ This directory is the maintained source for verifying what an app can do with th
 
 ## Baseline preconditions
 
-- `note.py up` printed `ready` and `note.py doctor` passes. Both are in `.claude/skills/verify/scripts`.
+- `note.py up` printed `ready` and `note.py doctor` passes. Both are in `skills/verify/scripts`.
 - The emulator belongs to this run. Never drive an emulator that something else started.
 - The recipes work on an emulator with or without earlier recordings.
 
 ## Driving conventions
 
-- Below, `run NAME` means `.claude/skills/verify/scripts/note.py run .claude/skills/verify/features/NAME.txt`.
+- Below, `run NAME` means `skills/verify/scripts/note.py run skills/verify/features/NAME.txt`.
 - Wait with `until`, not with a pause.
 - Clear faults with `control {"faults":{}}` before the next recipe.
 

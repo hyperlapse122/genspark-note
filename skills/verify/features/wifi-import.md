@@ -18,7 +18,7 @@ Preconditions: the emulator is up and nothing is recording.
 
 - **Interrupted transfer.** `run wifi-import`. It records about nine seconds, so the file has more than one Wi-Fi packet, and cuts the transfer after the first one. `import last wifi` answers `verified: true` with the size from the inventory.
 - **Proof.** The second `log` shows `wifi` with `on: true`, then `on: false`, then `opusfile` requests for packet 1 and next for packet 9. Packet 1 tells the SDK the packet size, and 9 is the first one that it does not have.
-- **Whole transfer.** `printf 'connect\ncontrol {"faults":{}}\nstart 1\nuntil recording 60\nstop\nlog\nimport last wifi\nlog\n' | .claude/skills/verify/scripts/note.py run -`. The second `log` has no `opusfile` request.
+- **Whole transfer.** `printf 'connect\ncontrol {"faults":{}}\nstart 1\nuntil recording 60\nstop\nlog\nimport last wifi\nlog\n' | skills/verify/scripts/note.py run -`. The second `log` has no `opusfile` request.
 
 ## Gotchas
 
