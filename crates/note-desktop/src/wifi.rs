@@ -21,6 +21,7 @@ mod platform;
 pub(crate) use platform::SystemWifi;
 
 const JOURNAL: &str = "wifi-recovery.json";
+#[cfg(not(target_os = "macos"))]
 const WAIT: Duration = Duration::from_secs(20);
 
 pub(crate) struct Adapter {
@@ -63,7 +64,7 @@ pub(crate) trait Driver {
     ) -> Result<(), NoteError>;
     fn release(&mut self, record: &Recovery) -> Result<(), NoteError>;
     /// Whether the adapter is on a network other than the Note's, or was on its way to one that
-    /// the user chose when `release` was called.
+    /// the user chose when `release` was called. Always true where the system picks the network.
     fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError>;
     fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError>;
 }

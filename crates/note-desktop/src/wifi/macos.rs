@@ -1,8 +1,11 @@
 use std::ffi::{c_char, c_int, CStr, CString};
+use std::time::Duration;
 
 use note_sdk::NoteError;
 
-use super::{check_cancelled, wait_until, Adapter, Driver, Prior, Recovery, WAIT};
+use super::{check_cancelled, wait_until, Adapter, Driver, Prior, Recovery};
+
+const JOIN_LIMIT: Duration = Duration::from_secs(45);
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -28,8 +31,6 @@ extern "C" {
         len: usize,
         keep_profile: c_int,
     ) -> c_int;
-    fn note_wlan_rejoin(iface: *const c_char, ssid: *const u8, len: usize) -> c_int;
-    fn note_wlan_current(iface: *const c_char, ssid: *const u8, len: usize) -> c_int;
 }
 
 #[derive(Default)]
@@ -82,11 +83,17 @@ impl Driver for SystemWifi {
         let iface = interface(&record.adapter)?;
         let password = CString::new(password).map_err(|_| NoteError::InvalidInput)?;
         let ssid = record.ssid.as_bytes();
-        // CoreWLAN's association is synchronous. Let it settle before any release.
-        let result =
-            unsafe { note_wlan_join(iface.as_ptr(), ssid.as_ptr(), ssid.len(), password.as_ptr()) };
-        check_cancelled(cancelled)?;
-        status(result)
+        // The Note's network starts a few seconds after the request, so one scan can miss it.
+        wait_until(JOIN_LIMIT, cancelled, || {
+            // CoreWLAN's association is synchronous. Let it settle before any release.
+            match unsafe {
+                note_wlan_join(iface.as_ptr(), ssid.as_ptr(), ssid.len(), password.as_ptr())
+            } {
+                1 => Ok(false),
+                code => status(code).map(|()| true),
+            }
+        })?;
+        check_cancelled(cancelled)
     }
 
     fn release(&mut self, record: &Recovery) -> Result<(), NoteError> {
@@ -103,33 +110,13 @@ impl Driver for SystemWifi {
         })
     }
 
-    fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError> {
-        let adapters = self.adapters()?;
-        let adapter = adapters
-            .iter()
-            .find(|adapter| adapter.id == record.adapter)
-            .ok_or(NoteError::Network)?;
-        match &adapter.prior {
-            Prior::Connected(ssid) => Ok(ssid != record.ssid.as_bytes()),
-            Prior::Disconnected => Ok(false),
-            Prior::Unknown => Err(NoteError::Permission),
-        }
+    // macOS chooses the next network once the Note's is released.
+    fn elsewhere(&mut self, _: &Recovery) -> Result<bool, NoteError> {
+        Ok(true)
     }
 
-    fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError> {
-        let iface = interface(&record.adapter)?;
-        // CoreWLAN can restore directly using a saved password. If it could not
-        // associate, macOS may still rejoin the preferred network itself.
-        let attempt =
-            unsafe { note_wlan_rejoin(iface.as_ptr(), previous.as_ptr(), previous.len()) };
-        let result = wait_until(WAIT, &|| false, || {
-            match unsafe { note_wlan_current(iface.as_ptr(), previous.as_ptr(), previous.len()) } {
-                1 => Ok(true),
-                0 => Ok(false),
-                code => status(code).map(|()| false),
-            }
-        });
-        result.or_else(|error| status(attempt).and(Err(error)))
+    fn rejoin(&mut self, _: &Recovery, _: &[u8]) -> Result<(), NoteError> {
+        Ok(())
     }
 }
 

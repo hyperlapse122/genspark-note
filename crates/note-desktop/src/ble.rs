@@ -154,8 +154,17 @@ impl Bluetooth {
             self.found.remove(handle);
             self.scan(4000)?;
         }
-        let (adapter, peripheral) = self.found.get(handle).ok_or(NoteError::Disconnected)?;
-        let link = Link::open(&self.runtime, adapter.clone(), peripheral.clone())?;
+        let (adapter, peripheral) = self
+            .found
+            .get(handle)
+            .cloned()
+            .ok_or(NoteError::Disconnected)?;
+        // On macOS btleplug drops a peripheral when its link ends, and the old one then never
+        // connects, although its properties can still be read. Scan again for the next link.
+        if cfg!(target_os = "macos") {
+            self.found.remove(handle);
+        }
+        let link = Link::open(&self.runtime, adapter, peripheral)?;
         let max_write = link.max_write();
         self.link = Some(link);
         Ok(max_write)

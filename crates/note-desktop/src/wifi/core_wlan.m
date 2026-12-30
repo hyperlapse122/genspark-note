@@ -1,6 +1,5 @@
 #import <CoreWLAN/CoreWLAN.h>
 #import <Foundation/Foundation.h>
-#import <CoreWLAN/CoreWLANUtil.h>
 #import <CoreLocation/CoreLocation.h>
 #import <SecurityFoundation/SFAuthorization.h>
 
@@ -61,6 +60,16 @@ int note_wlan_has_profile(const char *name, const uint8_t *ssid, size_t len) {
     }
 }
 
+// Without Location Services macOS returns the networks but hides their names.
+static BOOL names_hidden(CWInterface *wifi) {
+    NSSet<CWNetwork *> *networks = wifi.cachedScanResults;
+    for (CWNetwork *network in networks) {
+        if (network.ssidData != nil) return NO;
+    }
+    return networks.count != 0;
+}
+
+// Returns 1 if the network is not visible yet.
 int note_wlan_join(const char *name, const uint8_t *ssid, size_t len, const char *password) {
     @autoreleasepool {
         CWInterface *wifi = interface_named(name);
@@ -70,7 +79,9 @@ int note_wlan_join(const char *name, const uint8_t *ssid, size_t len, const char
         NSData *target = [NSData dataWithBytes:ssid length:len];
         NSError *error = nil;
         CWNetwork *network = [[wifi scanForNetworksWithSSID:target includeHidden:YES error:&error] anyObject];
-        if (network == nil) return error_code(error);
+        // note_wlan_leave needs the name to tell that the interface is on the Note.
+        if (network == nil ? names_hidden(wifi) : network.ssidData == nil) return -2;
+        if (network == nil) return error_code(error) == -2 ? -2 : 1;
         return [wifi associateToNetwork:network password:@(password) error:&error] ? 0 : error_code(error);
     }
 }
@@ -107,46 +118,6 @@ int note_wlan_leave(const char *name, const uint8_t *ssid, size_t len, int keep_
     }
 }
 
-int note_wlan_current(const char *name, const uint8_t *ssid, size_t len) {
-    @autoreleasepool {
-        CWInterface *wifi = interface_named(name);
-        if (wifi == nil || !wifi.powerOn) return -1;
-        NSData *current = wifi.ssidData;
-        if (current == nil) return wifi.rssiValue != 0 ? -2 : 0;
-        return [current isEqualToData:[NSData dataWithBytes:ssid length:len]];
-    }
-}
-
-int note_wlan_rejoin(const char *name, const uint8_t *ssid, size_t len) {
-    @autoreleasepool {
-        CWInterface *wifi = interface_named(name);
-        if (wifi == nil || !wifi.powerOn) return -1;
-        NSData *target = [NSData dataWithBytes:ssid length:len];
-        if (same_network(wifi, target)) return 0;
-
-        NSError *error = nil;
-        CWNetwork *network = [[wifi scanForNetworksWithSSID:target includeHidden:YES error:&error] anyObject];
-        if (network == nil) return error_code(error);
-        if (same_network(wifi, target)) return 0;
-        NSString *password = nil;
-        if ([network supportsSecurity:kCWSecurityEnterprise]
-            || [network supportsSecurity:kCWSecurityWPA3Enterprise]) {
-            SecIdentityRef identity = NULL;
-            NSString *username = nil;
-            CWKeychainCopyWiFiEAPIdentity(kCWKeychainDomainUser, target, &identity);
-            CWKeychainFindWiFiEAPUsernameAndPassword(kCWKeychainDomainUser, target, &username, &password);
-            BOOL joined = [wifi associateToEnterpriseNetwork:network identity:identity username:username password:password error:&error];
-            if (identity != NULL) CFRelease(identity);
-            return joined ? 0 : error_code(error);
-        }
-        if (![network supportsSecurity:kCWSecurityNone]
-            && CWKeychainFindWiFiPassword(kCWKeychainDomainUser, target, &password) != errSecSuccess) {
-            CWKeychainFindWiFiPassword(kCWKeychainDomainSystem, target, &password);
-        }
-        return [wifi associateToNetwork:network password:password error:&error] ? 0 : error_code(error);
-    }
-}
-
 int note_wlan_request_location(void) {
     @autoreleasepool {
         CLLocationManager *manager = [[CLLocationManager alloc] init];
@@ -158,6 +129,8 @@ int note_wlan_request_location(void) {
                 [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
             }
         }
-        return manager.authorizationStatus == kCLAuthorizationStatusAuthorizedAlways;
+        // macOS can still hide the names when another app, such as a terminal, started this process.
+        return manager.authorizationStatus == kCLAuthorizationStatusAuthorizedAlways
+            && !names_hidden([CWWiFiClient sharedWiFiClient].interface);
     }
 }

@@ -88,9 +88,11 @@ mod desktop {
             }
             // Core Location delivers permission changes on the app's main run loop.
             if unsafe { note_wlan_request_location() } == 0 {
-                eprintln!(
-                    "Allow Location Services for the Note example in System Settings to use Wi-Fi."
-                );
+                let message = "macOS hides Wi-Fi names from this process. Allow Location Services for the Note example in System Settings and start the app bundle with open.";
+                if matches!(args.action, Action::Import { .. }) {
+                    return Err(message.into());
+                }
+                eprintln!("{message}");
             }
         }
         let transport = Arc::new(DesktopTransport::new()?);
