@@ -1020,7 +1020,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "녹음 중단"
+            "value": "녹음이 중단됨"
           }
         }
       }
@@ -1036,7 +1036,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "녹음 일시 정지"
+            "value": "일시 정지됨"
           }
         }
       }
@@ -1549,6 +1549,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "검증 완료"
+          }
+        }
+      }
+    },
+    "status.recording": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Recording"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "녹음 중"
           }
         }
       }

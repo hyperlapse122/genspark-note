@@ -140,7 +140,7 @@ private struct NoteScreen: View {
     private var devices: some View {
         Section("Device") {
             if model.connected {
-                Button("Disconnect", systemImage: "link.badge.minus") { model.disconnect() }
+                Button("Disconnect", systemImage: "xmark.circle") { model.disconnect() }
                     .disabled(model.work != nil)
             } else {
                 if model.work == .scan {
@@ -280,7 +280,7 @@ private struct NoteScreen: View {
         Section("Simulated Controls") {
             Button("Press Device Button", systemImage: "button.programmable") { model.pressDeviceButton() }
                 .disabled(model.work != nil)
-            Button("Drop Connection", systemImage: "link.badge.minus") { model.dropLink() }
+            Button("Drop Connection", systemImage: "xmark.circle") { model.dropLink() }
                 .disabled(model.work != nil)
         }
     }
@@ -311,9 +311,9 @@ private struct ConnectionSheet: View {
                         Text("Simulated Note").tag(NoteModel.Source.mock)
                         Text("Host Bridge").tag(NoteModel.Source.host)
                     }
-                    TextField("Owner", text: $owner)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    LabeledField(label: "Owner") {
+                        TextField("Owner", text: $owner, prompt: Text(verbatim: ""))
+                    }
                 }
                 switch source {
                 case .device: physical
@@ -351,14 +351,14 @@ private struct ConnectionSheet: View {
 
     private var physical: some View {
         Section {
-            SecureField("App Key", text: $appKey)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .privacySensitive()
-            SecureField("Authentication Key (Hex)", text: $authKey)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .privacySensitive()
+            LabeledField(label: "App Key") {
+                SecureField("App Key", text: $appKey, prompt: Text(verbatim: ""))
+                    .privacySensitive()
+            }
+            LabeledField(label: "Authentication Key (Hex)") {
+                SecureField("Authentication Key (Hex)", text: $authKey, prompt: Text(verbatim: ""))
+                    .privacySensitive()
+            }
             Button("Use Bluetooth", systemImage: "antenna.radiowaves.left.and.right") {
                 setupIssue = nil
                 model.useDevice(owner: owner, appKey: appKey, authKey: authKey)
@@ -402,10 +402,30 @@ private struct ConnectionSheet: View {
     }
 }
 
-private func phaseLabel(_ phase: String) -> LocalizedStringResource {
+/// Keeps a field's name visible and spoken after the field has a value.
+private struct LabeledField<Field: View>: View {
+    let label: LocalizedStringResource
+    @ViewBuilder let field: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            field
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityLabel(Text(label))
+        }
+    }
+}
+
+func phaseLabel(_ phase: String) -> LocalizedStringResource {
     switch phase {
     case "starting": "Starting recording"
-    case "recording": "Recording"
+    // Korean and Japanese name the section and the state differently.
+    case "recording": LocalizedStringResource("status.recording", defaultValue: "Recording")
     case "paused": "Recording paused"
     case "ending": "Stopping recording"
     case "interrupted": "Recording interrupted"
