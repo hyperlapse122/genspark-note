@@ -2,6 +2,8 @@ name: Publish SDK
 on:
   workflow_dispatch:
 concurrency: publish-sdk
+env:
+  RUSTUP_TOOLCHAIN: 1.99.1
 permissions:
   contents: read
 jobs:
@@ -24,6 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - run: rustup toolchain install 1.99.1 --profile minimal
       - run: cargo test --locked --workspace
   android:
     needs: main-ci
@@ -49,6 +52,7 @@ jobs:
         run: |
           sdkmanager 'ndk;29.0.14206865' 'platforms;android-36' 'build-tools;36.0.0'
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - run: rustup toolchain install 1.99.1 --profile minimal
       - run: rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
       - run: python3 tools/bindings.py host
       - run: python3 tools/bindings.py android
@@ -81,6 +85,7 @@ jobs:
           python-version: "3.13"
       - run: test "$(uname -m)" = arm64
       - run: brew install ffmpeg xcodegen
+      - run: rustup toolchain install 1.99.1 --profile minimal
       - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios x86_64-apple-darwin
       - run: python3 tools/bindings.py host
       - run: python3 tools/bindings.py apple
@@ -123,6 +128,7 @@ jobs:
           artifact-ids: ${{ needs.apple.outputs.artifact-id || 'missing' }}
           merge-multiple: true
           path: target/dist/
+      - run: rustup toolchain install 1.99.1 --profile minimal
       - name: Restore the generated Apple bindings
         run: unzip -q target/dist/NoteSwiftPackages.zip 'apple/Generated/*' 'apple/HostTesting/Generated/*'
       - name: Check source and local package contents
@@ -132,6 +138,8 @@ jobs:
         run: |
           test -n "$NOTE_APP_KEY" && test -n "$NOTE_AUTH_AES_KEY_HEX"
           export PUBLIC_CHECK_VALUES="$NOTE_APP_KEY"$'\n'"$NOTE_AUTH_AES_KEY_HEX"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          grep -F "## $version" CHANGELOG.md
           python3 scripts/public-check.py --history
           python3 tools/check-sdk.py --packages
           python3 tools/package-swift.py

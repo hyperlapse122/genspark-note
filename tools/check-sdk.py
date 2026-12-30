@@ -144,10 +144,13 @@ def check_coordinates(artifact, extension):
     expect([value(pom, tag) for tag in ("groupId", "artifactId", "version")] == [GROUP, artifact, VERSION]
            and value(pom, "packaging", "jar") == extension, f"Wrong Maven coordinates in {artifact}")
     jna, kotlin = native_versions()
-    dependencies = {("net.java.dev.jna", "jna", jna), ("org.jetbrains.kotlin", "kotlin-stdlib", kotlin)}
+    # An Android app gets the JNA native library only from the AAR of JNA.
+    dependencies = {("net.java.dev.jna", "jna", jna, extension, "runtime"),
+                    ("org.jetbrains.kotlin", "kotlin-stdlib", kotlin, "jar", "compile")}
     if artifact == "note-testing":
-        dependencies.add((GROUP, "note-sdk", VERSION))
-    declared = {tuple(value(item, tag) for tag in ("groupId", "artifactId", "version"))
+        dependencies.add((GROUP, "note-sdk", VERSION, "jar", "compile"))
+    declared = {(*(value(item, tag) for tag in ("groupId", "artifactId", "version")),
+                 value(item, "type", "jar"), value(item, "scope", "compile"))
                 for item in pom.findall(f"{namespace}dependencies/{namespace}dependency")}
     expect(declared == dependencies, f"Unexpected Maven dependencies in {artifact}")
 
@@ -157,7 +160,7 @@ def check_coordinates(artifact, extension):
            f"Wrong Gradle coordinates in {artifact}")
     declared = {(item["group"], item["module"], item["version"].get("requires"))
                 for variant in module["variants"] for item in variant.get("dependencies", [])}
-    expect(declared == dependencies, f"Unexpected Gradle dependencies in {artifact}")
+    expect(declared == {item[:3] for item in dependencies}, f"Unexpected Gradle dependencies in {artifact}")
     names = {f"{artifact}-{VERSION}.{extension}", f"{artifact}-{VERSION}-sources.jar"}
     files = {item["url"]: item["sha256"] for variant in module["variants"] for item in variant.get("files", [])}
     expect(files.keys() == names, f"Unexpected files in the Gradle metadata of {artifact}")
@@ -207,7 +210,8 @@ def inspect_framework(framework, module, crate, mobile):
     info = plistlib.loads((framework / "Info.plist").read_bytes())
     platforms = {(item["SupportedPlatform"], item.get("SupportedPlatformVariant")):
                  set(item["SupportedArchitectures"]) for item in info["AvailableLibraries"]}
-    expect("arm64" in platforms.get(("macos", None), set()), f"No macOS slice in {framework.name}")
+    expect({"arm64", "x86_64"} <= platforms.get(("macos", None), set()),
+           f"Missing macOS architectures in {framework.name}. Run rustup target add x86_64-apple-darwin.")
     expect(not mobile or ("arm64" in platforms.get(("ios", None), set())
                           and {"arm64", "x86_64"} <= platforms.get(("ios", "simulator"), set())),
            f"Missing iOS slices in {framework.name}")

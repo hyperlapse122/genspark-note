@@ -7,7 +7,7 @@ Genspark Note is an unofficial SDK for the Genspark SecondBrain Note recorder, f
 Each quickstart starts from an empty project, installs a published release, and runs one small example. You do not need to clone this repository or own a recorder.
 
 > [!IMPORTANT]
-> No release has been published yet. Until version 0.3.0 appears on the [releases page](https://github.com/hyperlapse122/genspark-note/releases), [build the packages from source](docs/build.md).
+> The quickstarts need a published release. If version 0.3.0 is not on the [releases page](https://github.com/hyperlapse122/genspark-note/releases), [build the packages from source](docs/build.md).
 
 | Language | Start here | What you run |
 | --- | --- | --- |

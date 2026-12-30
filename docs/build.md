@@ -21,7 +21,7 @@ Keep the `--project` flag, because without it dotagents changes your global skil
   rustup target add aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
   ```
 
-  Without `x86_64-apple-darwin`, the macOS libraries contain only Apple silicon. The deployment targets are macOS 14 and iOS 17.
+  Without `x86_64-apple-darwin`, the macOS libraries contain only Apple silicon and fail the package check. The deployment targets are macOS 14 and iOS 17.
 - For Android, install JDK 21, Android SDK Platform 36, Build Tools 36.0.0, and NDK `29.0.14206865`. Set `ANDROID_HOME` or `ANDROID_SDK_ROOT` to the SDK directory, or set `ANDROID_NDK_HOME` to the NDK directory. The native build uses Android API 29. Install the Rust targets for the four Android ABIs.
 
   ```sh
@@ -61,8 +61,10 @@ xcrun swift build --package-path apple/HostTesting
 
 Development builds use `apple/Package.swift` and the local Maven directory. [Knope](https://knope.tech) handles the workspace as a single package. It reads the change files and updates `workspace.package.version`. The maintainer chooses the exact version.
 
+Before the first release, enable **Allow GitHub Actions to create and approve pull requests** in the repository's Actions settings. **Prepare release** cannot open its PR without it. Always start with **Prepare release**, because it writes the release notes and accepts only a new version.
+
 1. Include a Markdown file in `.changeset/` with YAML front matter such as `default: minor` between two lines of `---`, followed by the release note.
-2. Run **Prepare release** on `main`. Enter a version such as `0.4.0-next.0` or `0.4.0`. Prereleases retain the change files. The workflow opens a PR with the changelog, workspace version, lockfile, README, quickstarts and both Gradle consumer versions. It dispatches the commit check and CI, merges the tested head if `main` has stayed put, then starts CI and the mirror on `main`. Enable Actions PR creation in the repository settings.
+2. Run **Prepare release** on `main`. Enter a version such as `0.4.0-next.0` or `0.4.0`. Prereleases retain the change files. The workflow opens a PR with the changelog, workspace version, lockfiles, README, quickstarts, example app and both Gradle consumer versions. It dispatches the commit check and CI, merges the tested head if `main` has stayed put, then starts CI and the mirror on `main`.
 3. After CI succeeds on `main`, run **Publish SDK** on that commit. The workflow checks for successful CI on the exact commit, then runs the Rust tests and the Android and Apple release builds in parallel on macOS arm64. Each build scans its packages before it uploads them. The packaging job checks the source and all packages together. These scans need the repository secrets `NOTE_APP_KEY` and `NOTE_AUTH_AES_KEY_HEX`, because they reject a file that contains either key.
 
    The publish job adds the root manifest, checksums and generated Swift sources in a child commit that only the version tag reaches. It publishes the XCFramework ZIPs on GitHub Releases and the Maven files on GitHub Packages. The published host JAR contains only the macOS arm64 libraries. Afterwards, separate jobs build the Swift and Android consumers and run each quickstart in an empty project.

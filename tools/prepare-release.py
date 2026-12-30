@@ -17,6 +17,7 @@ for file in (
     "README.md",
     "android/consumer/build.gradle.kts",
     "android/host-consumer/build.gradle.kts",
+    "apple/Example/project.yml",
     "docs/quickstart/kotlin.md",
     "docs/quickstart/rust.md",
     "docs/quickstart/swift.md",
@@ -26,4 +27,6 @@ for file in (
     if old not in source:
         sys.exit(f"Missing version {old} in {file}")
     path.write_text(source.replace(old, version))
-subprocess.run(["cargo", "metadata", "--format-version", "1"], stdout=subprocess.DEVNULL, check=True)
+for manifest in ("Cargo.toml", "skills/verify/driver/Cargo.toml"):
+    subprocess.run(["cargo", "metadata", "--format-version", "1", "--manifest-path", manifest],
+                   stdout=subprocess.DEVNULL, check=True)
