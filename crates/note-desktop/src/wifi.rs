@@ -62,7 +62,8 @@ pub(crate) trait Driver {
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(), NoteError>;
     fn release(&mut self, record: &Recovery) -> Result<(), NoteError>;
-    /// Whether the adapter is connected to a network other than the Note's.
+    /// Whether the adapter is on a network other than the Note's, or was on its way to one that
+    /// the user chose when `release` was called.
     fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError>;
     fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError>;
 }

@@ -22,6 +22,8 @@ const PROFILE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 pub(crate) struct SystemWifi {
     // NetworkManager drops the activation when this connection dies.
     held: Option<Connection>,
+    // The adapter was on another network, or on its way to one, before the last release.
+    moved: bool,
 }
 
 impl Driver for SystemWifi {
@@ -118,9 +120,15 @@ impl Driver for SystemWifi {
     }
 
     fn release(&mut self, record: &Recovery) -> Result<(), NoteError> {
-        // Drop first so a failed delete cannot keep the Note's activation alive.
+        let conn = bus();
+        // After the release NetworkManager can start to connect to any saved network by itself.
+        // Before it, a connection in progress is one that the user asked for.
+        self.moved = conn
+            .as_ref()
+            .is_ok_and(|conn| other_network(conn, record, &[1, 2]).unwrap_or(false));
+        // Drop before the delete, so that a failed one cannot keep the Note's activation alive.
         self.held = None;
-        let conn = bus()?;
+        let conn = conn?;
         if let Some(path) = profile(&conn, &record.profile.to_string())? {
             let profile = proxy(&conn, path.as_str(), PROFILE)?;
             match profile.call::<_, _, ()>("Delete", &()) {
@@ -133,18 +141,7 @@ impl Driver for SystemWifi {
     }
 
     fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError> {
-        let conn = bus()?;
-        let root = proxy(&conn, ROOT, NM)?;
-        let path = device_path(&root, &record.adapter)?;
-        let device = proxy(&conn, path.as_str(), DEVICE)?;
-        let state: u32 = device.get_property("State").map_err(nm_error)?;
-        // After the release NetworkManager can start to connect to any saved network by itself.
-        // Only an established connection counts as a choice.
-        if state != 100 {
-            return Ok(false);
-        }
-        let current = current_uuid(&conn, &device)?;
-        Ok(current.is_some_and(|uuid| uuid != record.profile.to_string()))
+        Ok(self.moved || other_network(&bus()?, record, &[2])?)
     }
 
     fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError> {
@@ -189,6 +186,27 @@ fn current_uuid(conn: &Connection, device: &Proxy<'_>) -> Result<Option<String>,
     }
     let active = proxy(conn, active.as_str(), ACTIVE)?;
     active.get_property("Uuid").map(Some).map_err(nm_error)
+}
+
+/// Whether the adapter has a connection other than the Note's in one of these states. 1 is
+/// activating and 2 is activated. A new connection is listed here before the old one is gone.
+fn other_network(conn: &Connection, record: &Recovery, states: &[u32]) -> Result<bool, NoteError> {
+    let root = proxy(conn, ROOT, NM)?;
+    let device = device_path(&root, &record.adapter)?;
+    let note = record.profile.to_string();
+    let active: Vec<OwnedObjectPath> = root.get_property("ActiveConnections").map_err(nm_error)?;
+    Ok(active.iter().any(|path| {
+        // A connection can end while this loop runs.
+        let matches = || -> zbus::Result<bool> {
+            let active = Proxy::new(conn, NM, path.as_str(), ACTIVE)?;
+            Ok(active
+                .get_property::<Vec<OwnedObjectPath>>("Devices")?
+                .contains(&device)
+                && states.contains(&active.get_property("State")?)
+                && active.get_property::<String>("Uuid")? != note)
+        };
+        matches().unwrap_or(false)
+    }))
 }
 
 fn profile(conn: &Connection, uuid: &str) -> Result<Option<OwnedObjectPath>, NoteError> {
