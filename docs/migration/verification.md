@@ -153,12 +153,22 @@ In the second walk, all 316 live packets are in the stored file. The 243 packets
 
 Two storage tests pause a file packet for 2 and 5.5 seconds. Both fail with the old code.
 
-Restoring a Wi-Fi network that was in use before the transfer, losing the access point during a transfer and the other operating systems were not tested with a real recorder.
+Restoring a Wi-Fi network that was in use before the transfer, losing the access point during a transfer, Android, Windows and macOS were not tested with a real recorder.
+
+## Real recorder on an iPhone
+
+The SwiftUI example ran at `055d026` on a physical iPhone with iOS 27.4 and connected to the same recorder over BLE. It was a debug build signed by a personal team. Such a team cannot use the Hotspot Configuration capability, so Wi-Fi import was left out. An uncommitted launch hook passed the owner's keys to the app, which stored them in the Keychain. The recorder was already registered and was not bound again.
+
+| Procedure | Observed |
+| --- | --- |
+| Import seven recordings of 10,160 to 258,760 bytes over BLE | The app marked all seven as verified, and FFmpeg decoded each to the end. The three that Linux had also imported have the same size and CRC-32 there. One of them is the 258,760 byte file with packets of 24,480 bytes. |
+| Look for leftovers after the test | No partial files and no crash report. The app process was still the one started before the manual test, and its recording state was idle. |
+| Scan, record, pause, resume, stop, play, use the recorder's button, carry the recorder away and reconnect | The owner did this by hand and reported that everything seemed to work. No log of these steps exists. |
 
 ## Outstanding gates
 
-- The iOS Bluetooth system dialog and Settings transition require a radio-capable device. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
+- The iOS Bluetooth dialog after a refusal and the transition to Settings were not checked on the iPhone. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
 - The manufacturer firmware has no radio in Renode. Firmware [gates 3 to 5](../firmware.md#verify-execution), which need an app to talk to the firmware, remain open on this Draft. The power core is not executed. No firmware, ROM, key or derived data was committed.
-- Only the BLE and Wi-Fi runs on Linux above used a real recorder. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
+- Only the runs on Linux and the iPhone above used a real recorder. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.
