@@ -12,8 +12,8 @@ To import a recording quickly, `note-desktop` moves the computer from the user's
 ## Run
 
 ```sh
-.claude/skills/wifi-recovery/scripts/check.py             # after each change, seconds once it is built
-.claude/skills/wifi-recovery/scripts/check.py --mutants   # after a change to the rules, the harness or wifi.rs's structure
+skills/wifi-recovery/scripts/check.py             # after each change, seconds once it is built
+skills/wifi-recovery/scripts/check.py --mutants   # after a change to the rules, the harness or wifi.rs's structure
 ```
 
 It needs only the repository's Rust toolchain and Python 3. It works in `target/wifi-recovery` and does not touch the working tree, the network or real recovery records. The first run compiles the dependencies, which takes about two minutes on a busy computer.

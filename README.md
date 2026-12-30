@@ -38,6 +38,16 @@ cargo run --locked -p note-desktop --example note -- import --file RECORDING_NAM
 
 See [session examples](docs/usage.md), [wire format](docs/PROTOCOL.md) and [file safety](docs/storage.md). Imports retain the source file. Preserve the original until the copy is verified and backed up.
 
+## Set up a checkout
+
+Run the following from the repository root after you clone, and again when `mise.toml`, `agents.toml` or a file in `skills` changes. It needs [mise](https://mise.jdx.dev). It installs the pinned Rust, Node.js and [dotagents](https://github.com/getsentry/dotagents), copies the project skills for Claude Code and Codex, and downloads the crates. T3 Code runs the same command when it creates a worktree.
+
+```sh
+mise trust -y && mise install -y && mise exec -- dotagents --project install && cargo fetch --locked
+```
+
+The sources of the project skills are in `skills`. Edit them there. The next install overwrites the copies in `.agents/skills`. Keep the `--project` flag, because without it dotagents changes your global skills.
+
 ## Build from source
 
 Use Rust 1.99.1 with Clippy and rustfmt, Python 3.11+, jq, FFmpeg with ffprobe, and a native compiler. Linux also needs pkg-config and D-Bus development headers. On macOS use Xcode's Clang and Swift. If a different compiler shadows Apple tools, put `/usr/bin` first for Cargo and Xcode builds. Keep Python 3.11+ available for the package checks.

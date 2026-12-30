@@ -18,7 +18,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+# This file also runs from the copy that dotagents installs, which is one directory deeper.
+ROOT = next(path for path in HERE.parents if (path / "agents.toml").is_file())
 WORK = ROOT / "target/wifi-recovery"
 WIFI = "crates/note-desktop/src/wifi.rs"
 RULES = ["RecordBeforeSwitch", "NetworkRestored", "OneSwitcher",

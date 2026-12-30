@@ -14,7 +14,7 @@ Read [`features/README.md`](features/README.md) before you drive, then the file 
 Run every command from the repository root.
 
 ```sh
-.claude/skills/verify/scripts/note.py up
+skills/verify/scripts/note.py up
 ```
 
 It builds `note-emulator` and the driver into `target/verify/build`, starts the emulator on a free port and prints `ready` with the run directory. The emulator is empty, bound to an owner and at 87% battery. The first build takes one or two minutes, later ones a few seconds.
@@ -26,7 +26,7 @@ After you change code, stop the emulator and start it again. `up` builds both pr
 ## Doctor
 
 ```sh
-.claude/skills/verify/scripts/note.py doctor
+skills/verify/scripts/note.py doctor
 ```
 
 It fails when the emulator is gone or when it was started from another commit. Otherwise it prints the revision and the recorder's state. `+changes` in the revision means that `crates` had uncommitted changes. It cannot see that you edited code again after `up`, so restart in that case.
@@ -34,8 +34,8 @@ It fails when the emulator is gone or when it was started from another commit. O
 ## Drive
 
 ```sh
-.claude/skills/verify/scripts/note.py run .claude/skills/verify/features/record.txt
-printf 'scan\nconnect\nlist\n' | .claude/skills/verify/scripts/note.py run -
+skills/verify/scripts/note.py run skills/verify/features/record.txt
+printf 'scan\nconnect\nlist\n' | skills/verify/scripts/note.py run -
 ```
 
 A recipe has one command per line. Each prints one line of JSON with `ok` or `error`. A line that starts with `!` must fail. The run stops with status 1 at the first line that does not do what it should.
@@ -47,7 +47,7 @@ A recipe has one command per line. Each prints one line of JSON with `ok` or `er
 | `until PHASE [PACKETS]` | `poll` until the phase is reached and that many packets arrived, for at most 20 s |
 | `list`, `import NAME [wifi]`, `delete NAME` | `inventory`, `download`, `delete_recording` with consent. `last` stands for the newest recording. |
 | `events` | Kinds from `next_event` since the last call |
-| `control JSON` | What a person or the environment does: the recorder's button, a lost link, a fault. [All commands](../../../docs/emulator.md#http-control) |
+| `control JSON` | What a person or the environment does: the recorder's button, a lost link, a fault. See [`docs/emulator.md`](/docs/emulator.md#http-control) |
 | `log`, `status` | The recorder's own view |
 
 One recipe is one app process. Recordings on the emulator and saved files last until `down`, so a second recipe acts like a restarted app.
@@ -68,7 +68,7 @@ The emulator is a model that this project wrote. It proves the SDK's behavior ag
 ## Clean up
 
 ```sh
-.claude/skills/verify/scripts/note.py down
+skills/verify/scripts/note.py down
 ```
 
 It stops only the emulator that this run started, and keeps the evidence and recordings. Run it after a failed attempt too.
@@ -78,8 +78,8 @@ It stops only the emulator that this run started, and keeps the evidence and rec
 | Surface | Check |
 | --- | --- |
 | Rust desktop CLI, `cargo run -p note-desktop --example note` | It uses real Bluetooth. `-- --help` is safe. Other commands start with Wi-Fi recovery and can switch networks. Drive a real recorder only when its owner asks. For Wi-Fi switching, use the `wifi-recovery` skill. |
-| Android app | `scripts/test-android-bridge.sh`, see [`docs/android.md`](../../../docs/android.md) |
-| iOS app | `scripts/test-ios-bridge.sh`, see [`docs/ios-bridge-test.md`](../../../docs/ios-bridge-test.md) |
-| Manufacturer's firmware | The protocol tests in [`docs/firmware.md`](../../../docs/firmware.md#verify-execution). They need private files and keys, and several minutes. |
+| Android app | `scripts/test-android-bridge.sh`, see [`docs/android.md`](/docs/android.md) |
+| iOS app | `scripts/test-ios-bridge.sh`, see [`docs/ios-bridge-test.md`](/docs/ios-bridge-test.md) |
+| Manufacturer's firmware | The protocol tests in [`docs/firmware.md`](/docs/firmware.md#verify-execution). They need private files and keys, and several minutes. |
 
 Run `/maintain-verification-skill` when commands, features or the emulator changed.

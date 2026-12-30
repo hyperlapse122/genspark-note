@@ -1,0 +1,10 @@
+version = 1
+agents = ["claude", "codex"]
+
+[[skills]]
+name = "verify"
+source = "path:./skills/verify"
+
+[[skills]]
+name = "wifi-recovery"
+source = "path:./skills/wifi-recovery"
