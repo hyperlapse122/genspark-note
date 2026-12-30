@@ -1,0 +1,7 @@
+[bindings.swift]
+module_name = "NoteHost"
+ffi_module_name = "NoteHostFFI"
+
+[bindings.kotlin]
+package_name = "dev.h82.note.host"
+cdylib_name = "note_host"

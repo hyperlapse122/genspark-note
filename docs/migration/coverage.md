@@ -25,7 +25,7 @@ See [verification](verification.md) for recorded commands and outcomes.
 | `packages/react-native` | `android/sdk`, `apple/NoteSDK`, `apple/NoteAudio` | Native transports and UniFFI replace Expo. Swift audio compatibility covers the native microphone, legacy files and audit tool. Rust owns the device protocol and transfer path. |
 | `packages/web` | `crates/note-sdk`, `android/sdk`, `apple/NoteSDK` | Browser and Web Bluetooth support end. Scan bytes come from native adapters. Native SDK transfers do not inherit the web example's 16 MiB storage cap. |
 | `apps/example-core`, `apps/example-web`, `apps/example-react-native` | `android/app`, `apple/Example` | Compose and SwiftUI provide device and model flows. Their platform-specific behavior and test results are in [Android](../android.md) and [Apple](../apple.md). |
-| `apps/emulator`, fake Note and Wi-Fi modules | `crates/note-emulator`, `crates/note-bridge`, `crates/note-testing` | Host and bridge test packages reproduce a documented model. Model assumptions and actual firmware execution are separate. |
+| `apps/emulator`, fake Note and Wi-Fi modules | `crates/note-emulator`, `crates/note-testing`, `crates/note-host` | Host and bridge test packages reproduce a documented model. Model assumptions and actual firmware execution are separate. |
 | `scripts/check-audio` and NoteKit fixtures | `scripts/check-audio.sh`, `crates/note-audio` | The original packet and expected-hash fixtures retain their Git blobs. Rust produces the outputs checked against those independent values. |
 | npm, pnpm, Changesets and TypeScript build configurations | `Cargo.toml`, `Cargo.lock`, `scripts/android.sh`, `scripts/apple.sh` | Node and JS packaging are retired. Kotlin and Swift are generated from a pinned UniFFI version. |
 
@@ -54,7 +54,7 @@ and remaining failures are recorded separately in [verification](verification.md
 
 | Baseline test suite | Cases | Related Rust or native tests |
 | --- | ---: | --- |
-| `apps/emulator/src/emulator.test.ts` | 27 | `crates/note-emulator/tests/interop.rs`, `crates/note-testing/tests/bridge.rs` |
+| `apps/emulator/src/emulator.test.ts` | 27 | `crates/note-emulator/tests/interop.rs`, `crates/note-host/tests/bridge.rs` |
 | `packages/node/src/att.test.ts` | 4 | `crates/note-gatt/src/lib.rs` |
 | `packages/node/src/session.test.ts` | 40 | `crates/note-sdk/tests/recorder.rs` |
 | `packages/node/src/storage.test.ts` | 36 | `crates/note-sdk/src/storage/tests.rs` |

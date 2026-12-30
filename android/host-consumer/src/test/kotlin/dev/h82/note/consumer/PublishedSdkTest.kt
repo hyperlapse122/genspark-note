@@ -4,7 +4,7 @@ import dev.h82.note.NoteEvent
 import dev.h82.note.NoteException
 import dev.h82.note.Session
 import dev.h82.note.testing.BridgeTransport
-import dev.h82.note.testing.TestDevice
+import dev.h82.note.host.TestDevice
 import dev.h82.note.testing.TestKeys
 import java.nio.file.Files
 import java.nio.file.Path

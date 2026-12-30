@@ -23,8 +23,8 @@ The [model guide](docs/emulator.md) covers the in-process Rust API, HTTP control
 | Target | Start here | What to install |
 | --- | --- | --- |
 | Linux, Windows, macOS | [Rust desktop example](docs/desktop.md) | Rust and the platform's Bluetooth and Wi-Fi prerequisites |
-| Android 29+ | [Kotlin, Compose and JUnit](docs/android.md) | The `dev.h82.note:note-sdk:0.3.0` AAR from the local Maven repository. Use `note-bridge` for app tests and `note-host-testing` for JVM tests. |
-| iOS 17+, macOS 14+ | [Swift, SwiftUI and XCTest](docs/apple.md) | Add the staged `NoteSDK` Swift package in Xcode. Use `NoteBridge` for app tests and `NoteTesting` for macOS host tests. |
+| Android 29+ | [Kotlin, Compose and JUnit](docs/android.md) | The `dev.h82.note:note-sdk:0.3.0` AAR from the local Maven repository. Use `note-testing` for app tests and `note-host-testing` for JVM tests. |
+| iOS 17+, macOS 14+ | [Swift, SwiftUI and XCTest](docs/apple.md) | Add the staged `NoteSDK` Swift package in Xcode. Use `NoteTesting` for app tests and `NoteHost` for macOS host tests. |
 | Apple microphone and existing files | [NoteAudio](docs/audio.md) | Add the source Swift package under `apple/NoteAudio`. It includes the macOS `note-audit` tool. |
 
 Use only the owner's authorized credentials with a physical recorder. Supply `NOTE_APP_KEY` as 16 printable ASCII characters and `NOTE_AUTH_AES_KEY_HEX` as 32 hex digits. Desktop reads the environment at runtime. Mobile examples accept keys on the device. Registration requires consent. No vendor account or cloud backend is part of the SDK.

@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Drives the SecondBrain Note SDK the way an app does. It starts a disposable note-emulator, runs scan, connect, record, import and delete through the public Rust Session, and keeps the transcript as evidence. Use it to prove a change in crates/note-sdk, note-bridge, note-emulator or note-audio, and to choose the right check for the desktop CLI, the mobile apps and the firmware emulator.
+description: Drives the SecondBrain Note SDK the way an app does. It starts a disposable note-emulator, runs scan, connect, record, import and delete through the public Rust Session, and keeps the transcript as evidence. Use it to prove a change in crates/note-sdk, note-testing, note-emulator or note-audio, and to choose the right check for the desktop CLI, the mobile apps and the firmware emulator.
 ---
 
 # Verify the Note SDK

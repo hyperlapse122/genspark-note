@@ -1,6 +1,6 @@
-use note_bridge::{Bridge, BridgeError};
 use note_emulator::{start_with, Options, Server, TEST_APP_KEY, TEST_AUTH_AES_KEY_HEX};
 use note_sdk::{NoteError as E, ScanResult, Session, Transport};
+use note_testing::{Bridge, BridgeError};
 use serde_json::{json, Value};
 use std::{
     fs,

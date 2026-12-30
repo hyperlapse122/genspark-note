@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use note_bridge::{Bridge, BridgeError};
+use note_testing::{Bridge, BridgeError};
 use note_sdk::{Device, NoteError, Recording, ScanResult, Session, Snapshot, Transport};
 use serde_json::{Value, json};
 
