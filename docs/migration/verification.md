@@ -145,9 +145,11 @@ For the link-loss run, the owner started a recording with the recorder's button,
 | --- | --- | --- |
 | Start with the recorder's button | The session changed to `recording` within a second and received 915 packets before the link was lost. | Same code |
 | Carry the recorder away | The session reported the lost link and changed to `interrupted`. The recorder kept recording. The stored file has 129.4 seconds of audio and decodes to the end. | Same code |
-| Come back and call `reconnect` | All attempts failed for more than three minutes. BlueZ had removed the unpaired device, and the client kept its old handle. After another program scanned, the next attempt connected and the session resolved the stopped recording to `idle`. | With the device removed from BlueZ during a connection, the first attempt connected after 6.3 seconds. This run did not repeat the walk. |
-| Import the 258,760 byte file over BLE at about -80 dBm | `Corrupt` before the first packet was complete. The recorder sent packets of 24,480 bytes with pauses of up to 1.6 seconds, and the client allowed 1.5 seconds for a whole packet. | The client kept receiving through the pauses, but the link itself ended before a packet was complete. No BLE import of this file has finished. |
+| Come back and call `reconnect` | All attempts failed for more than three minutes. BlueZ had removed the unpaired device, and the client kept its old handle. After another program scanned, the next attempt connected and the session resolved the stopped recording to `idle`. | With the device removed from BlueZ during a connection, the first attempt connected after 6.3 seconds. The owner then repeated the walk. The session reconnected 92 seconds after the loss, while the recorder was still recording, and live audio resumed. The button stopped the recording 1.6 seconds later. |
+| Import the 258,760 byte file over BLE at about -80 dBm | `Corrupt` before the first packet was complete. The recorder sent packets of 24,480 bytes with pauses of up to 1.6 seconds, and the client allowed 1.5 seconds for a whole packet. | The client kept receiving through the pauses, but the link itself ended before a packet was complete. The 206,800 byte file of the second walk was imported with the recorder near the computer. It took 22 seconds, matched the listing and has 103.4 seconds of audio. |
 | Import the same file over Wi-Fi | Not run | Completed in 17 seconds and matched the listing |
+
+In the second walk, all 316 live packets are in the stored file. The 243 packets before the loss are not consecutive there, so some live packets did not arrive on the weak link. The file is the complete copy.
 
 Two storage tests pause a file packet for 2 and 5.5 seconds. Both fail with the old code.
 
