@@ -1,6 +1,6 @@
 # Migration verification
 
-Status on 2026-12-30 KST · **Draft**. A pass in one column does not establish results in any other environment. These tests never need real keys, the recorder, or an image except where explicitly identified. [Firmware execution](../firmware.md#verify-execution) stays in this change. The only separate task is [physical radio verification #7](https://github.com/hyperlapse122/genspark-note/issues/7).
+Status on 2026-12-30 KST · **Draft**. A pass in one column does not establish results in any other environment. These tests never need real keys, the recorder, or an image except where explicitly identified. [Firmware execution](../firmware.md#verify-execution) stays in this change. The runs with a real recorder that [issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) asked for are below.
 
 ## Baseline before removal
 
@@ -239,6 +239,6 @@ The fix waits 3 seconds for the recorder's network before it asks iOS to join, a
 
 - The iOS Bluetooth dialog after a refusal and the transition to Settings were not checked on the iPhone. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
 - Only the Rust `Session` has talked to the manufacturer firmware in Renode. The Android and iOS apps have no transport to it. Wi-Fi import and a restart of the recorder are also open in [gates 3 and 4](../firmware.md#verify-execution). The power core is not executed. No firmware, ROM, key or derived data was committed.
-- Only the runs on Linux, macOS, Android and the iPhone above used a real recorder. Windows is not a first-tier platform, and no physical test is planned for it. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
+- Only the runs on Linux, macOS, Android and the iPhone above used a real recorder. Windows is not a first-tier platform, and no physical test is planned for it. These cases were not tested with a real recorder: a Wi-Fi import on an iPhone that starts on another Wi-Fi network, a cancel in the app while the iPhone's join dialog is open, and the change to Bluetooth on macOS after a failed Wi-Fi join.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.
