@@ -16,7 +16,9 @@ establish physical radio behavior or manufacturer firmware execution.
 
 The runner executes the full `NoteExampleTests` bundle. Besides the shared
 host, it covers ready-file validation, a standalone import, Bluetooth access
-decisions and Keychain save, load, update and owner isolation. The Keychain
+decisions and Keychain save, load, update and owner isolation. It also checks
+the recording labels in each language, the icon names, and the way out of a
+recording that the Note no longer has after an app restart. The Keychain
 test uses public test values with a fresh account name and
 [deletes only that entry](https://developer.apple.com/documentation/security/secitemdelete(_:))
 on completion. Build for the simulator with Xcode's default local signing.
