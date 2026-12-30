@@ -88,6 +88,7 @@ plugins {
 android {
     namespace = "com.example.notequickstart"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "com.example.notequickstart"
         minSdk = 29

@@ -4,6 +4,23 @@ This is a record of past runs. Commands, paths and package names are those of th
 
 Status on 2026-12-30 KST · **Draft**. A pass in one column does not establish results in any other environment. These tests never need real keys, the recorder, or an image except where explicitly identified. [Firmware execution](firmware.md#verify-execution) stays in this change. The runs with a real recorder that [issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) asked for are below.
 
+## Package names and tools of plaud
+
+These runs on 2026-12-30 used the current commands and names.
+
+| Environment and command | Observed |
+| --- | --- |
+| Linux x86_64, `cargo test --locked --workspace` | 82 passed and 5 ignored, the same as before the packages were renamed. |
+| Linux x86_64, release bindings, `tools/check-android.sh`, `tools/check-sdk.py --android-packages` | Passed with four ABIs. |
+| Android API 35 x86_64 emulator, `tools/test-mobile.py android` | Three app tests and one consumer test passed. |
+| Same emulator, the Kotlin quickstart with the local Maven repository | Imported and verified one recording. |
+| macOS arm64, Xcode 27.3, debug and release bindings, `tools/check-sdk.py --apple-packages` | Passed. |
+| Same Mac, `tools/check-apple.sh` | Two host tests, one SDK test, 55 audio tests and the consumer passed. The example built for devices and simulators. |
+| iOS 27.3, iPhone 17 Simulator, `tools/test-mobile.py ios` | Nine tests passed with none skipped. |
+| Same Mac, the root manifest from `tools/package-swift.py` in a local repository with a `v0.3.0` tag | The Swift quickstart and `tools/check-tag.sh` passed. The XCFrameworks came from a local path instead of a download. |
+
+The release workflows have not run.
+
 ## Baseline before removal
 
 The original and archived sources came from `157dbeb2a4fee9061fce2f347f4918d91aa6148b`. The [inventory](migration/files.tsv) records the Git blobs. The [coverage map](migration/coverage.md) gives suite-level correspondence and counts.
