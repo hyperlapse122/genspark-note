@@ -23,6 +23,7 @@ final class NoteModel: NSObject, AVAudioPlayerDelegate {
         let source: Source
         let owner: String
         let session: Session
+        let transport: any Transport
         let local: LocalRecordings
         let bridge: BridgeTransport?
     }
@@ -113,7 +114,7 @@ final class NoteModel: NSObject, AVAudioPlayerDelegate {
             }
             previous?.session.unsubscribe()
             previous?.session.disconnect()
-            let connection = Active(source: source, owner: owner, session: session, local: local, bridge: bridge)
+            let connection = Active(source: source, owner: owner, session: session, transport: transport, local: local, bridge: bridge)
             return (connection, local.list(), initial)
         }, apply: { result in
             self.stopPlayback()
@@ -206,8 +207,11 @@ final class NoteModel: NSObject, AVAudioPlayerDelegate {
     }
 
     func cancelImport() {
-        guard work == .importing, let session = active?.session else { return }
-        progressReader.async { session.cancel() }
+        guard work == .importing, let active else { return }
+        progressReader.async {
+            active.session.cancel()
+            (active.transport as? CoreBluetoothTransport)?.cancelPendingWifiJoin()
+        }
     }
 
     @discardableResult

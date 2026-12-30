@@ -59,7 +59,13 @@ For physical iOS builds, add `NSBluetoothAlwaysUsageDescription` and
 Configuration capability for the signed app identifier. The example
 includes these declarations. Open it in Xcode, select a signing team on the
 `NoteExample` target, and use a physical iPhone with Bluetooth and Wi-Fi
-enabled. iOS prompts for hotspot approval on the first access point join.
+enabled. iOS prompts for hotspot approval on the first access point join. iOS
+looks for the network only once and reports success even if it did not join, so
+the adapter waits for the recorder's network to start, checks that the Wi-Fi
+address changed, and asks iOS again if it did not. This takes at most 60
+seconds, including the time to answer the prompt. After that, the import
+continues over Bluetooth when the recorder returns. To stop a pending join,
+call `Session.cancel()` and `CoreBluetoothTransport.cancelPendingWifiJoin()`.
 The adapter removes configurations it created. iOS restores association
 through its normal network selection. The callback cannot report which
 network iOS selected. [Apple's temporary Wi-Fi configuration guidance](https://developer.apple.com/documentation/networkextension/nehotspotconfiguration/joinonce)

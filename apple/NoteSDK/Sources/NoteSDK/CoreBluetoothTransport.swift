@@ -134,6 +134,13 @@ public final class CoreBluetoothTransport: NSObject, Transport, @unchecked Senda
         #endif
     }
 
+    /// Ends a Wi-Fi join that is still waiting for the recorder's network or for the user.
+    public func cancelPendingWifiJoin() {
+        #if os(iOS)
+        hotspot.cancelPendingJoin()
+        #endif
+    }
+
     public func leaveWifi() throws {
         #if os(iOS)
         try hotspot.leave()
