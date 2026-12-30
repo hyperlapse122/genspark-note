@@ -172,7 +172,25 @@ For the runs below, the computer's Wi-Fi adapter was connected to a network, and
 | `SIGKILL` on the Note's network, then `note recover-wifi` | The computer returned to the earlier network. When another network was picked before the recovery, that network stayed. Both runs removed the record. |
 | Drop the Wi-Fi link after 36,047 of 88,160 bytes | The transfer finished over BLE. The file is identical to an uninterrupted Wi-Fi import, and the earlier network was restored. |
 
-Windows and macOS were not tested with a real recorder.
+## Real recorder on macOS
+
+The desktop example ran on macOS 27.4 arm64 with the same recorder, as an ad-hoc signed app bundle. The Bluetooth rows are from `93790eb`. The other rows are from `83f5b92` unless the table says otherwise, with an uncommitted hook that printed timestamps. The recorder was already registered and was not bound again.
+
+| Procedure | Observed |
+| --- | --- |
+| Scan, list, record, pause and resume, import three recordings over BLE | All worked. The recording that Linux had also imported is identical. |
+| Import over Wi-Fi at `93790eb` | Failed three times, and the BLE fallback failed too. The driver scanned once, and macOS had hidden the network names because the executable was started from a terminal. `btleplug` had also forgotten the recorder when its link ended. |
+| Start `import --wifi` from a terminal | The example stopped with instructions before it used Bluetooth or Wi-Fi. |
+| Import 39,400 bytes over Wi-Fi, bundle started with `open` | Completed in 30 seconds. The file is identical to the BLE copy. The interface left the Note, and no recovery record or Note profile remained. An earlier build with the same join code also imported an 88,160 byte file, which needed a second scan. |
+| Return to the earlier network, before `bce37a5` | The driver read the saved password, and macOS opened a keychain prompt that nobody approved. The SDK now only leaves the Note, and macOS chooses the next network. |
+| `SIGKILL` on the Note's network, then `recover-wifi` twice | The first run left the Note and removed the record and the profile in 0.6 seconds. The second changed nothing. |
+| `SIGINT` during the network scan | The process ended 12.9 seconds later, because CoreWLAN cannot interrupt a scan. The interface was not on the Note, and no record remained. The recorder advertised again 102 seconds after the Wi-Fi request. |
+| `SIGINT` just after the transfer started | The process ended 0.6 seconds later with the same clean state. |
+| Connect, disconnect and connect again in one process | The second connection took 5 seconds, including the new scan. |
+
+The change that waits for macOS's first Bluetooth prompt came after these runs. An import that starts on another Wi-Fi network was not repeated with the final code, and the BLE fallback after a failed Wi-Fi join was not repeated on macOS.
+
+Windows was not tested with a real recorder.
 
 ## Real recorder on Android
 
@@ -207,6 +225,6 @@ The SwiftUI example ran at `055d026` on a physical iPhone with iOS 27.4 and conn
 
 - The iOS Bluetooth dialog after a refusal and the transition to Settings were not checked on the iPhone. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
 - Only the Rust `Session` has talked to the manufacturer firmware in Renode. The Android and iOS apps have no transport to it. Wi-Fi import and a restart of the recorder are also open in [gates 3 and 4](../firmware.md#verify-execution). The power core is not executed. No firmware, ROM, key or derived data was committed.
-- Only the runs on Linux, Android and the iPhone above used a real recorder. Windows is not a first-tier platform, and no physical test is planned for it. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
+- Only the runs on Linux, macOS, Android and the iPhone above used a real recorder. Windows is not a first-tier platform, and no physical test is planned for it. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.
