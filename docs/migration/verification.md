@@ -121,7 +121,7 @@ These runs used Linux x86_64, Renode 1.17.1 and image 1.4.6 with the SHA-256 in 
 
 ## Real recorder on Linux
 
-These runs used a SecondBrain Note, SKU 602 with protocol 24, on Linux x86_64 with BlueZ over BLE. The recorder was empty and already usable with the owner's keys. No registration, deletion or format was requested. The recordings are short tests and stay private.
+These runs used a SecondBrain Note, SKU 602 with protocol 24, on Linux x86_64 with BlueZ and NetworkManager. The recorder was empty and already usable with the owner's keys. No registration, deletion or format was requested. The recordings are short tests and stay private.
 
 | Procedure | Observed at `5faea77` | Observed after the fix |
 | --- | --- | --- |
@@ -130,12 +130,21 @@ These runs used a SecondBrain Note, SKU 602 with protocol 24, on Linux x86_64 wi
 | `note record --seconds 5 --quality 1`, then `note import` over BLE | Not reachable | 10,160 bytes, 254 packets. The import matched the size and CRC-32 in the listing. FFmpeg decoded 5.08 seconds. |
 | `note record --seconds 6 --quality 2 --pause-seconds 2`, then `note import` over BLE | Not reachable | 301 packets arrived live before the stop. The stored file has 306 packets, and FFmpeg decoded 6.12 seconds of mono audio. |
 
-The software model now sends the same answers as the recorder. With the old decoder, nine of the ten recorder tests fail against it. Wi-Fi transfer, the recorder's button, link loss and the other operating systems were not tested with a real recorder.
+The software model now sends the same answers as the recorder. With the old decoder, nine of the ten recorder tests fail against it. 
+The Wi-Fi runs used the build at `8ae820c` on the same computer. Its internet connection was wired and its Wi-Fi adapter was idle. The adapter state and received bytes were sampled during each import, because a failed Wi-Fi transfer falls back to BLE.
+
+| Procedure | Observed |
+| --- | --- |
+| `note import --wifi`, three recordings of 9,360 to 12,240 bytes | The adapter joined the recorder's access point, received slightly more than the file size and disconnected. Each import matched the listing. Two recordings also had a BLE copy, and the bytes were identical. The default routes were unchanged afterwards. |
+| Ctrl+C while the adapter was joining | The command reported the cancellation after 2.2 seconds. The adapter, the temporary profile and the recovery record were cleared. |
+| `SIGKILL` while the adapter was joining, then `note recover-wifi` | The recovery record and profile remained after the kill, and recovery removed both. The next three scans did not find the recorder. A later scan did, and the import completed. |
+
+Restoring a Wi-Fi network that was in use before the transfer, losing the access point during a transfer, the recorder's button, BLE link loss and the other operating systems were not tested with a real recorder.
 
 ## Outstanding gates
 
 - The iOS Bluetooth system dialog and Settings transition require a radio-capable device. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
 - The manufacturer firmware has no radio in Renode. Firmware [gates 3 to 5](../firmware.md#verify-execution), which need an app to talk to the firmware, remain open on this Draft. The power core is not executed. No firmware, ROM, key or derived data was committed.
-- Only the BLE runs on Linux above used a real recorder. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
+- Only the BLE and Wi-Fi runs on Linux above used a real recorder. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.
