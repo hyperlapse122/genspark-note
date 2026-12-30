@@ -96,7 +96,14 @@ pub enum Frame {
 }
 
 #[derive(Default)]
-pub struct Decoder(Vec<u8>);
+pub struct Decoder {
+    buffer: Vec<u8>,
+    /// The rest of an abandoned message can still arrive. It is dropped up to the next message.
+    skipping: bool,
+    received: u64,
+}
+
+const LEAD: &[u8] = b"*DEV#";
 
 /// Messages whose fields the client reads. The recorder also sends others.
 const PARSED: [&[u8]; 14] = [
@@ -129,12 +136,32 @@ fn other_length(name: &[u8], rest: &[u8]) -> Option<usize> {
 
 impl Decoder {
     pub fn push(&mut self, data: &[u8]) -> Result<(), NoteError> {
-        if self.0.len().saturating_add(data.len()) > 2 * 1024 * 1024 {
-            self.0.clear();
+        self.received += data.len() as u64;
+        let mut data = data;
+        if self.skipping {
+            let Some(start) = data.windows(LEAD.len()).position(|bytes| bytes == LEAD) else {
+                return Ok(());
+            };
+            data = &data[start..];
+            self.skipping = false;
+        }
+        if self.buffer.len().saturating_add(data.len()) > 2 * 1024 * 1024 {
+            self.buffer.clear();
             return Err(NoteError::Corrupt);
         }
-        self.0.extend_from_slice(data);
+        self.buffer.extend_from_slice(data);
         Ok(())
+    }
+
+    /// Drops the current fragment and whatever still arrives of it.
+    pub fn abandon(&mut self) {
+        self.buffer.clear();
+        self.skipping = true;
+    }
+
+    /// The bytes received so far, if a message is still incomplete.
+    pub fn incoming(&self) -> Option<u64> {
+        (self.skipping || !self.buffer.is_empty()).then_some(self.received)
     }
 
     pub fn next(&mut self) -> Result<Option<Frame>, NoteError> {
@@ -148,13 +175,13 @@ impl Decoder {
     fn read(&mut self, gap: bool) -> Result<Option<Frame>, NoteError> {
         let result = self.decode(gap);
         if result.is_err() {
-            self.0.clear()
+            self.buffer.clear()
         }
         result
     }
 
     fn decode(&mut self, gap: bool) -> Result<Option<Frame>, NoteError> {
-        let data = &self.0[..];
+        let data = &self.buffer[..];
         if b"*DEV#".starts_with(data) {
             return Ok(None);
         }
@@ -165,7 +192,7 @@ impl Decoder {
             if !PARSED.contains(&&data[5..5 + end]) {
                 return match other_length(&data[5..5 + end], &data[6 + end..]) {
                     Some(length) => {
-                        self.0.drain(..6 + end + length);
+                        self.buffer.drain(..6 + end + length);
                         Ok(Some(Frame::Other))
                     }
                     None if data.len() <= 512 => Ok(None),
@@ -281,7 +308,7 @@ impl Decoder {
             | "unbound" | "default" => Frame::Storage(data[..at + payload].to_vec()),
             _ => return Err(NoteError::Corrupt),
         };
-        self.0.drain(..at + payload);
+        self.buffer.drain(..at + payload);
         Ok(Some(frame))
     }
 }

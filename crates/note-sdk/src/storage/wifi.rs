@@ -1,5 +1,5 @@
 use super::disk::Import;
-use super::wire::{self, Packet, MAX_PACKET, TRIES, WAIT_SLICE_MS};
+use super::wire::{self, Packet, MAX_PACKET, QUIET_LIMIT, TRIES, WAIT_SLICE_MS};
 use crate::{NoteError as E, Session};
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
@@ -15,7 +15,6 @@ const HEADER_LIMIT: usize = 96;
 const SOCKET_TIMEOUT: Duration = Duration::from_millis(WAIT_SLICE_MS as u64);
 const OPEN_LIMIT: Duration = Duration::from_secs(15);
 const OFF_LIMIT: Duration = Duration::from_millis(200);
-const QUIET_LIMIT: Duration = Duration::from_secs(5);
 const REPEAT_AFTER: Duration = Duration::from_secs(1);
 
 struct Access {

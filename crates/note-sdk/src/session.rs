@@ -264,7 +264,11 @@ impl Session {
     }
 
     pub(crate) fn storage_discard_fragment(&self) {
-        self.state().decoder = Decoder::default();
+        self.state().decoder.abandon();
+    }
+
+    pub(crate) fn storage_incoming(&self) -> Option<u64> {
+        self.state().decoder.incoming()
     }
 
     pub(crate) fn storage_receive(&self, timeout_ms: u32) -> Result<Option<Vec<u8>>, E> {

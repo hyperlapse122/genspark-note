@@ -46,6 +46,11 @@ struct State {
     blocked_packet: Option<usize>,
     drop_body_once: Option<usize>,
     button_packet: Option<usize>,
+    /// Pause this long within the next file packet.
+    stall_once: Option<Duration>,
+    /// Hold back everything after this many notifications for this long.
+    stall: Option<(usize, Duration)>,
+    ready_at: Option<Instant>,
     damage_once: bool,
     duplicate_once: bool,
     delete_ack_only: bool,
@@ -69,6 +74,9 @@ impl Default for State {
             blocked_packet: None,
             drop_body_once: None,
             button_packet: None,
+            stall_once: None,
+            stall: None,
+            ready_at: None,
             damage_once: false,
             duplicate_once: false,
             delete_ack_only: false,
@@ -204,6 +212,9 @@ impl Transport for Radio {
                     state.notify(&packet[..52]);
                     return Ok(());
                 }
+                if let Some(pause) = state.stall_once.take() {
+                    state.stall = Some((3, pause));
+                }
                 if state.button_packet == Some(number) {
                     state.notify(b"*DEV#devrec#1#2#0#");
                     return Ok(());
@@ -252,6 +263,25 @@ impl Transport for Radio {
             .unwrap();
         if !state.connected {
             return Err(E::Disconnected);
+        }
+        if let Some(ready) = state.ready_at {
+            let wait = ready.saturating_duration_since(Instant::now());
+            let limit = Duration::from_millis(u64::from(timeout_ms));
+            drop(state);
+            thread::sleep(wait.min(limit));
+            if wait > limit {
+                return Ok(None);
+            }
+            state = self.state.lock().unwrap();
+            state.ready_at = None;
+        }
+        if let Some((left, pause)) = state.stall {
+            if left == 0 {
+                state.stall = None;
+                state.ready_at = Some(Instant::now() + pause);
+                return Ok(None);
+            }
+            state.stall = Some((left - 1, pause));
         }
         Ok(state.messages.pop_front())
     }
@@ -460,6 +490,31 @@ fn cancel_ble_after_two_packets(root: &TempDir) -> Arc<Session> {
     assert_eq!(original.snapshot().progress, 200);
     assert_eq!(radio.commands("*APP#filecmd#0#"), ["*APP#filecmd#0#"]);
     original
+}
+
+#[test]
+fn ble_packet_survives_a_pause_longer_than_the_reply_timeout() {
+    let root = tempfile::tempdir().unwrap();
+    let radio = Arc::new(Radio::default());
+    let session = session(&root, "owner", TEST_ADDRESS, radio.clone());
+    let file = session.inventory().unwrap().files.remove(0);
+    radio.state.lock().unwrap().stall_once = Some(Duration::from_secs(2));
+    let result = session.download(file, false).unwrap();
+    assert_eq!(fs::read(&result.raw_path).unwrap(), source());
+    // Four packets and the closing command, without a repeated request.
+    assert_eq!(radio.commands("*APP#opusfile#").len(), 5);
+}
+
+#[test]
+fn ble_retry_survives_the_late_rest_of_an_abandoned_packet() {
+    let root = tempfile::tempdir().unwrap();
+    let radio = Arc::new(Radio::default());
+    let session = session(&root, "owner", TEST_ADDRESS, radio.clone());
+    let file = session.inventory().unwrap().files.remove(0);
+    radio.state.lock().unwrap().stall_once = Some(Duration::from_millis(5_500));
+    let result = session.download(file, false).unwrap();
+    assert_eq!(fs::read(&result.raw_path).unwrap(), source());
+    assert_eq!(radio.commands("*APP#opusfile#").len(), 6);
 }
 
 #[test]

@@ -139,7 +139,19 @@ The Wi-Fi runs used the build at `8ae820c` on the same computer. Its internet co
 | Ctrl+C while the adapter was joining | The command reported the cancellation after 2.2 seconds. The adapter, the temporary profile and the recovery record were cleared. |
 | `SIGKILL` while the adapter was joining, then `note recover-wifi` | The recovery record and profile remained after the kill, and recovery removed both. The next three scans did not find the recorder. A later scan did, and the import completed. |
 
-Restoring a Wi-Fi network that was in use before the transfer, losing the access point during a transfer, the recorder's button, BLE link loss and the other operating systems were not tested with a real recorder.
+For the link-loss run, the owner started a recording with the recorder's button, carried it out of range, came back and stopped it with the button. A temporary client polled the session and called `reconnect` after each failure.
+
+| Procedure | Observed at `1a8d972` | Observed after the fix |
+| --- | --- | --- |
+| Start with the recorder's button | The session changed to `recording` within a second and received 915 packets before the link was lost. | Same code |
+| Carry the recorder away | The session reported the lost link and changed to `interrupted`. The recorder kept recording. The stored file has 129.4 seconds of audio and decodes to the end. | Same code |
+| Come back and call `reconnect` | All attempts failed for more than three minutes. BlueZ had removed the unpaired device, and the client kept its old handle. After another program scanned, the next attempt connected and the session resolved the stopped recording to `idle`. | With the device removed from BlueZ during a connection, the first attempt connected after 6.3 seconds. This run did not repeat the walk. |
+| Import the 258,760 byte file over BLE at about -80 dBm | `Corrupt` before the first packet was complete. The recorder sent packets of 24,480 bytes with pauses of up to 1.6 seconds, and the client allowed 1.5 seconds for a whole packet. | The client kept receiving through the pauses, but the link itself ended before a packet was complete. No BLE import of this file has finished. |
+| Import the same file over Wi-Fi | Not run | Completed in 17 seconds and matched the listing |
+
+Two storage tests pause a file packet for 2 and 5.5 seconds. Both fail with the old code.
+
+Restoring a Wi-Fi network that was in use before the transfer, losing the access point during a transfer and the other operating systems were not tested with a real recorder.
 
 ## Outstanding gates
 

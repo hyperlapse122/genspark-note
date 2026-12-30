@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 pub(super) const WAIT_SLICE_MS: u32 = 100;
 const LIST_MS: u32 = 3_000;
 const PACKET_MS: u32 = 1_500;
+pub(super) const QUIET_LIMIT: Duration = Duration::from_secs(5);
 pub(super) const TRIES: usize = 4;
 const MAX_LIST: u64 = 16 * 1024 * 1024;
 pub(super) const MAX_PACKET: u64 = 1024 * 1024;
@@ -42,12 +43,15 @@ pub(super) fn send(session: &Session, frame: impl Into<Vec<u8>>) -> Result<(), E
     session.storage_write(frame.into())
 }
 
+/// Waits `ms` for a reply to begin. Once a message is arriving, only a silence of `QUIET_LIMIT` ends the wait.
+/// The recorder sends file packets of about 24 KB, and a weak link pauses for more than a second within one.
 pub(super) fn wait<T>(
     session: &Session,
     ms: u32,
     mut parse: impl FnMut(&[u8]) -> Option<T>,
 ) -> Result<Option<T>, E> {
-    let deadline = Instant::now() + Duration::from_millis(u64::from(ms));
+    let mut deadline = Instant::now() + Duration::from_millis(u64::from(ms));
+    let mut incoming = session.storage_incoming();
     loop {
         session.check_cancelled()?;
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -61,6 +65,11 @@ pub(super) fn wait<T>(
                 return Ok(Some(value));
             }
         }
+        let now = session.storage_incoming();
+        if now.is_some() && now != incoming {
+            deadline = deadline.max(Instant::now() + QUIET_LIMIT);
+        }
+        incoming = now;
     }
 }
 
@@ -251,6 +260,7 @@ fn receive_packet(
                 2
             }
             Err(E::Corrupt) => {
+                session.storage_discard_fragment();
                 damaged = true;
                 2
             }

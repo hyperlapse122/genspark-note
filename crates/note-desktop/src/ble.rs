@@ -147,7 +147,14 @@ impl Bluetooth {
 
     pub(crate) fn connect(&mut self, handle: &str) -> Result<u32, NoteError> {
         self.disconnect();
-        if !self.found.contains_key(handle) {
+        // BlueZ forgets an unpaired device soon after its link ends, and the old handle then never connects.
+        let known = self.found.get(handle).is_some_and(|(_, peripheral)| {
+            self.runtime
+                .block_on(deadline(peripheral.properties()))
+                .is_ok()
+        });
+        if !known {
+            self.found.remove(handle);
             self.scan(4000)?;
         }
         let (adapter, peripheral) = self.found.get(handle).ok_or(NoteError::Disconnected)?;
