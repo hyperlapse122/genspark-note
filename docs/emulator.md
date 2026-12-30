@@ -1,8 +1,8 @@
 # SecondBrain Note emulator
 
 The Rust model simulates a SecondBrain Note SKU 602 with protocol 24. It exposes
-the legacy GATT bridge, HTTP controls, and Wi-Fi file server. For the status of the environment
-that runs a manufacturer image, see the [firmware guide](firmware.md).
+the legacy GATT bridge, HTTP controls, and Wi-Fi file server. To run the
+manufacturer image itself, see the [firmware guide](firmware.md).
 
 ## Start a session
 

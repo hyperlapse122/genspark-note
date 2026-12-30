@@ -82,7 +82,7 @@ adb shell run-as dev.h82.note.example mkdir -p files
 adb shell -T 'run-as dev.h82.note.example sh -c "cat > files/note-bridge.json"' < "$launch_details"
 ```
 
-Launch **SecondBrain Note**. The app loads the private JSON and shows **Host details loaded**. This is an explicit provisioning file. Remove it with `adb shell run-as dev.h82.note.example rm -f files/note-bridge.json` when finished. The **Firmware host** choice reports the current blocker. The firmware needs a verified host boot and bridge before it can be used from the app.
+Launch **SecondBrain Note**. The app loads the private JSON and shows **Host details loaded**. This is an explicit provisioning file. Remove it with `adb shell run-as dev.h82.note.example rm -f files/note-bridge.json` when finished. The **Firmware host** choice explains that the app cannot connect to the [firmware emulator](firmware.md), which has no radio.
 
 1. Open the session, choose **Scan for Note**, and select the recorder. Enable registration only for the test recorder or a device you are authorized to register.
 2. Select a recording quality and use **Start recording** or **Simulate start button**. Check the recording phase and the Opus packet count. Pause, resume, and stop with the recorder controls.
@@ -144,7 +144,7 @@ The former Android implementation discarded a standard GATT battery reading of z
 
 The Plaud migration served as a reference for pinned Gradle tooling, native library publication, and a consumer build that resolves Maven coordinates. Note uses its own BLE service, protocol, keys, state, and Compose screens. Its Compose app itself exercises the published artifacts, so a second Android sample project is unnecessary.
 
-Real Bluetooth radio behavior, Note access-point association, and physical-device route restoration require the physical-device verification lane. A model run demonstrates app and SDK behavior against the test protocol. Firmware verification also requires a host confirmed to be executing the manufacturer image.
+Real Bluetooth radio behavior, Note access-point association, and physical-device route restoration require the physical-device verification lane. A model run demonstrates app and SDK behavior against the test protocol. The [firmware emulator](firmware.md) runs the manufacturer image but has no radio, so it cannot stand in for the device here.
 
 ## Local verification
 

@@ -1,6 +1,143 @@
-# SecondBrain Note firmware execution
+# SecondBrain Note firmware emulator
 
-Firmware execution is blocked. The manufacturer documents updates for a physical SecondBrain Note through its app. As of 2026-12-30, this investigation has no firmware image and no board specification sufficient to boot one. The app downloads the image from an endpoint that requires a signed-in Genspark session. The `note-firmware` command checks a local path and exits with an error. It does not start a CPU, a bridge, or the protocol emulator.
+`note-firmware` runs the manufacturer's firmware image in [Renode](https://renode.io) without changing it. The firmware boots, sleeps and wakes, reacts to its key, records from a synthetic microphone and writes the recording to an exFAT card image. The emulator has no Bluetooth or Wi-Fi, so neither the SDK nor the apps can connect to it. For a model that they can connect to, use [`note-emulator`](emulator.md).
+
+You supply the firmware, the chip's mask ROM and the chip key. None of them is in this repository.
+
+## Run the firmware
+
+### Collect the files
+
+| File | Where it comes from |
+| --- | --- |
+| Firmware image | The Genspark download endpoint, from a browser that is signed in to your account. See [how the app gets the firmware](#how-the-app-gets-and-sends-the-firmware). |
+| Mask ROM, 131,072 bytes | `rom.lst`, a disassembly listing of the BR28 mask ROM in [Buddie-AI/Buddie](https://github.com/Buddie-AI/Buddie). Convert it with the script below. |
+| Chip key, 16 bits | The key that the flash controller uses to descramble the application. This project does not publish it. |
+| Card image | An empty exFAT volume that you create. |
+
+Keep these files on local disk outside the checkout. Do not add the image, the ROM, the key or anything derived from them to Git, tests, CI, logs, pull requests, packages or releases.
+
+Save this script outside the checkout and run it as `python3 rom.py rom.lst rom.bin`:
+
+```python
+import re, sys
+rom = {}
+for line in open(sys.argv[1], errors='replace'):
+    if m := re.match(r'\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )*[0-9a-f]{2})\s', line):
+        rom.update(enumerate(bytes.fromhex(m[2]), int(m[1], 16)))
+open(sys.argv[2], 'wb').write(bytes(rom.get(at, 0) for at in range(0x20000)))
+```
+
+Create the card with [exfatprogs](https://github.com/exfatprogs/exfatprogs). The volume starts at the first sector, without a partition table.
+
+```sh
+truncate -s 512M card.img
+mkfs.exfat card.img
+```
+
+### Make a recording
+
+Install Renode 1.17.1 and put `renode` on `PATH`. From the checkout root, run:
+
+```sh
+cargo run --locked -p note-firmware -- \
+	--image /path/to/image.bin --rom /path/to/rom.bin --key <HEX> \
+	--card /path/to/card.img --registered --record
+```
+
+The session holds the key to boot, presses it to start a recording of a 1 kHz tone, and presses it again to stop. It takes 70 to 90 seconds and ends with `none`, which means that neither core stopped on a fault. The card then holds a `.raw` recording and the index `uxfile.dat`. The card is the only input that the emulator writes to.
+
+`--registered` starts the recorder with the setting that marks it as owned. Without the setting, the firmware does not start a recording.
+
+### Control the recorder yourself
+
+Without `--record`, the Renode monitor opens with the board paused at the first instruction. `--script <PATH>` runs a Renode script and exits. [`record.resc`](../crates/note-firmware/renode/record.resc) is an example.
+
+| Monitor command | Effect |
+| --- | --- |
+| `emulation RunFor "1.2"` | Run for 1.2 virtual seconds |
+| `sysbus.sfr Pin "PB1" 0` | Press the key. Use `1` to release it. |
+| `sysbus.sfr MicHz 1000`, `sysbus.sfr MicLevel 0.25` | Set the tone's frequency and its level relative to full scale |
+| `sysbus.sfr BatteryMillivolts 3700` | Set the battery voltage |
+| `sysbus.sfr SerialLog` | List the LED colors that the firmware sent |
+| `sysbus.cpu Fault` | Show why a core stopped, or `none` |
+
+A key press must last about 2.2 seconds. Wait about 1.2 seconds after boot before the first one.
+
+### Resolve errors
+
+The command exits with status `2` for a usage error and `1` when it cannot run the session.
+
+| Message | What to do |
+| --- | --- |
+| The header does not name SKU 602 | Pass the update image for the SecondBrain Note as downloaded. |
+| The mask ROM file has *n* bytes | Convert the listing again with the script above. |
+| Renode was not found | Install Renode and add it to `PATH`. |
+| `undefined instruction` at `pc=6000100`, then status 3 | The chip key is wrong. |
+| `CPU stopped` at another address | The firmware reached an instruction or a register that the board model lacks. The message names it. |
+
+## What runs and what stands in
+
+| Part | In the emulator |
+| --- | --- |
+| Both application cores (Jieli JL701N, BR28, `pi32v2`) | Execute the image and the mask ROM instruction by instruction. An instruction without known semantics stops the core. |
+| Interrupts, timers, DMA, MMU, internal flash, SPI, GPIO, battery ADC, watchdog, RTC, CRC | Modeled as far as this image uses them |
+| Microphone converter, Fourier engine, math coprocessor | Modeled. The input is a synthetic tone. |
+| Storage chip | Modeled as an eMMC part. Its contents are your card image. |
+| Power core (P11) | **Not executed.** It has a different instruction set. A stand-in answers its mailbox and runs the low-power timer. |
+| Bluetooth radio | **Not modeled.** Its registers keep what the firmware writes. Nothing is sent or received. |
+| Wi-Fi coprocessor | **Not modeled** |
+| Bootloader | Not part of an update image. The emulator sets the values that it hands to the application. |
+
+These points are inferred from how the firmware uses them. No chip manual or recorder confirmed them:
+
+- The meaning of the math coprocessor modes, the Fourier engine's output gain, and the converter scales. The 1 kHz tone comes back at 1 kHz and about 1.8 times its input level. The level difference is unexplained.
+- The bootloader's hand-off values, the flash and eMMC identities, and the setting that means "registered".
+- The interrupt nesting rules and the speed of 300 million instructions per second. At 96 million, encoding fell behind the microphone and the recording never stopped.
+- That the ROM listing, which comes from another product with the same chip family, matches the recorder's ROM.
+- The instruction semantics, which come from [jvitkauskas/pi32v2-isa](https://github.com/jvitkauskas/pi32v2-isa) (CC0-1.0).
+
+## The image
+
+| Fact | Value |
+| --- | --- |
+| File | `OTA_T2617_GSPK_A1_SV1.4.6_0A89-15E91C8B_20261102.bin`, 763,122 bytes |
+| SHA-256 | `b045e3efb5d277b68bdebf41bac59b95657246de3f9e0699ec0d8f752b042c5d` |
+| Header | 20 bytes of text: `<<`, SKU `602`, `GSPK`, `HWA1`, `1.4.7`, `>>`. The file name and the download ID say 1.4.6. |
+| Payload | The application, scrambled in 32-byte blocks. The chip descrambles it while reading, and the emulator does the same. |
+| Location | Internal flash offset `0x10000`, mapped at `0x06000000`. Execution starts at `0x06000100`. |
+
+`fsck.exfat` reports a wrong name hash for the files that the firmware creates and no other error. The firmware computes that hash differently from the exFAT specification, and calculating its algorithm by hand gives the stored values.
+
+## How the emulator is built
+
+`note-firmware` joins the files in [`crates/note-firmware/renode`](../crates/note-firmware/renode) in a temporary directory and starts Renode there. `cpu.cs` is the processor, `peripherals.cs` the devices and `br28.repl` the board. [`scripts/generate-pi32v2.py`](../scripts/generate-pi32v2.py) generates `isa-table.txt` and `isa-exec.txt` from `pi32v2.toml`:
+
+```sh
+python3 scripts/generate-pi32v2.py /path/to/pi32v2.toml
+```
+
+The checked-in files come from `pi32v2.toml` at commit [`3608ed1`](https://github.com/jvitkauskas/pi32v2-isa/blob/3608ed19bc21324f8ecfe79cc0018d05e43d9563/isa/pi32v2.toml).
+
+## Verify execution
+
+The ordinary tests use synthetic files and need neither Renode nor an image. The recording test is ignored unless you ask for it:
+
+```sh
+export NOTE_FIRMWARE_IMAGE=/path/to/image.bin NOTE_FIRMWARE_ROM=/path/to/rom.bin
+export NOTE_FIRMWARE_KEY=<HEX> NOTE_FIRMWARE_CARD=/path/to/empty-card.img
+cargo test --locked -p note-firmware --test record -- --ignored
+```
+
+It copies the card, makes the recording, and checks four results. The image is unchanged. The index names one recording with its size. The CRC-32 that the firmware stored matches the file. `note-audio` reads the packets as Opus.
+
+| Gate | Status |
+| --- | --- |
+| 1. The identified image executes | Passed |
+| 2. The key and a known audio input produce a recording on virtual storage | Passed |
+| 3. Each app exchanges commands with the firmware | Open. It needs a Bluetooth controller model. |
+| 4. File transfer, disconnect, reconnect and restart | Open. It needs gate 3. |
+| 5. Responses stop when the firmware CPU stops | Open. It needs gate 3. |
 
 ## Update a physical Note
 
@@ -11,104 +148,23 @@ Firmware execution is blocked. The manufacturer documents updates for a physical
 
 If the update fails, move the phone closer to the Note, reconnect, and use the retry option if it appears. The app chooses the offered update. The Help Center says that an up-to-date message means no update is offered at that moment. [Genspark Help Center](https://www.genspark.ai/helpcenter/secondbrain-note), [Genspark Shop update instructions](https://shop.genspark.ai/blogs/secondbrain-note/how-do-i-update-my-device-firmware)
 
-## Obtain a host-executable image
-
-The app update procedure installs firmware onto the recorder. Genspark's public instructions provide no export step, host image, or authorization for host execution. The download route in the next section is the app's own. No package contents, version choices, or published checksum are confirmed. The signed-in account and paired recorder above apply to physical updates. [Genspark Help Center](https://www.genspark.ai/helpcenter/secondbrain-note), [Genspark Terms of Service](https://www.genspark.ai/terms)
-
-Genspark lists `support@genspark.ai` as the product support contact. An official distribution that permits local execution would need to identify the supported model and board revision, the image version and format, all required files, instructions for verifying integrity and authenticity, and the conditions for accessing and using the image. No supported download, file preparation, or integrity check can be documented until those details are available. [Genspark Shop safety and warranty guide](https://shop.genspark.ai/blogs/secondbrain-note/safety-warranty)
-
-Keep any authorized image and files derived from it on local disk outside the checkout. Exclude them from Git and Git LFS, test fixtures, builds, CI, caches, logs, pull requests, packages, and releases. The command accepts an explicit path and inspects file metadata. It does not read image contents, copy the image, or fetch firmware. Use a local filesystem for the path and its parent directories, including any targets of symbolic links.
-
 ## How the app gets and sends the firmware
 
-These findings come from static analysis of the Android app, version 3.2.8. No image was downloaded and no update was run.
+These findings come from static analysis of the Android app, version 3.2.8, and from one download in a signed-in browser on 2026-12-30. No update was run.
 
 | Step | Read in the app or measured | Inferred or unknown |
 | --- | --- | --- |
-| Check | `GET https://www.genspark.ai/api/hardware/firmware/check`. The app logs whether an update exists. | The required query parameters and the response schema are unknown. |
-| Download | `GET https://www.genspark.ai/api/hardware/firmware/download`. The app has a `?firmware_id=` query string and logs the host of the returned URL. | The query string belongs to this request. The storage host is unknown. |
-| Access | A request without a session returned HTTP 403 with `cf-mitigated: challenge` on 2026-12-30. | A signed-in session is required. This project does not bypass the challenge or extract session tokens. |
+| Check | `GET https://www.genspark.ai/api/hardware/firmware/check?current_version=0.0.1&device_type=genhalo` offers the current image. | |
+| Download | `GET https://www.genspark.ai/api/hardware/firmware/download?firmware_id=genhalo_v1.4.6` returns JSON with `data.download_url`, `file_size` and `md5`. Open that URL to get the file. | |
+| Access | A request without a session returned HTTP 403 with `cf-mitigated: challenge`. | You need a signed-in browser. This project does not bypass the challenge or extract session tokens. |
 | Start | The app writes `*APP#upgrade#` followed by the file size, the packet size, and the packet count. | The order of the three fields was inferred from the order in which the code loads them. |
 | Send | The recorder requests a packet with `*DEV#otareq#<status>#<number>#`. The app replies with `*APP#ota#<number>#<length>#<check>#` and the bytes. | |
 | Check value | Protocol 18 and later uses CRC-32 for each packet. Earlier protocols use an 8-bit sum. | |
 | Stop | The app writes `*APP#otactrl#0#`. The recorder replies with `*DEV#otactrl#`. | |
 | Version | `*APP#version#` returns two text fields. | The meaning of the second field is unknown. |
 
-The app reads the image as raw bytes at packet offsets. The transfer code examined does not parse a header, name a CPU, or decrypt the file. The recorder reports separate errors for the version, device code, `idMark`, SKU, file size, and whole-file verification. Those errors suggest that the image carries identity and integrity data. The app cannot reveal the layout.
+The app reads the image as raw bytes at packet offsets and does not parse or decrypt it. The recorder reports separate errors for the version, device code, `idMark`, SKU, file size, and whole-file verification.
 
-### Supply an image
+## Device identity
 
-Save the image outside the checkout. Record its SHA-256 digest, the firmware version, and how you obtained it. The first analysis must answer these questions before anyone writes a board description:
-
-1. Is the image encrypted or compressed as a whole? An encrypted image cannot run in Renode without the key held by the recorder.
-2. Which instruction set does the code use? Renode can run the image only if it supports that CPU. Several audio chip vendors use private instruction sets.
-3. Where are the load address, vector table, and separate cores or radio images?
-4. Which code runs from the chip's boot ROM? An update image normally omits that ROM.
-
-## Check a local path
-
-From the checkout root, run the command with the path supplied by your authorized distribution. The command below uses a placeholder path.
-
-```sh
-cargo run --locked --offline -p note-firmware -- --image '/absolute/path/to/local/firmware'
-```
-
-`--help` lists the arguments. The command exits with status `2` for a usage error and status `1` when a supplied image path fails preflight. Failures go to standard error and point to this guide.
-
-| Diagnostic | What to check |
-| --- | --- |
-| Pass a local firmware image path | Supply a file path with `--image`. Quote paths that contain spaces. |
-| URL or network path | Use the path to your local copy on disk. |
-| Image file was not found | Check the path, including the filename. |
-| Cannot access or inspect the firmware image path | Check the path and the file and directory permissions. |
-| Path must point to a regular file | Pass the file itself. |
-| Image file is empty | Check your local copy against the distributor's instructions. |
-| Image format and board profile are unverified | The file exists and is nonempty. No image version, checksum, compatibility, or boot was verified. |
-
-No firmware bridge endpoint is available. There is no command for either mobile app to connect to running firmware yet.
-
-## Hardware and runtime evidence
-
-| Question | Evidence available |
-| --- | --- |
-| Device identity | The SDK observes the advertisement for SKU `602` and protocol `24`. The FCC filing identifies a SecondBrain Note from MAINFUNC PTE. LTD as model `GSA011`, FCC ID `2BVQJ-GSA011`. The filing does not link that model and board revision to SKU `602`. Protocol `24` identifies the wire protocol. [SDK device notes](PROTOCOL.md), [FCC filing mirror](https://fccid.io/2BVQJ-GSA011) |
-| Firmware and board | The public Bluetooth LE report lists neither a hardware nor a software version and does not identify an SoC or CPU. A boot artifact, reset and boot sequence, boot ROM requirements, flash and RAM layout, peripheral register map, clocks, and interrupt wiring all remain unconfirmed. [Bluetooth LE test report excerpt](https://manuals.plus/m/467b349e40c1d09c75e96b21f5b141be60373c3f4d59fb4454345ef0b0a8c931) |
-| Peripherals | Vendor material describes microphones, recording controls, Bluetooth, and Wi-Fi Fast Transfer. The FCC filing supplies radio test data. Neither establishes the board wiring, audio and storage controllers, or where the BLE and Wi-Fi stacks run. [Genspark Help Center](https://www.genspark.ai/helpcenter/secondbrain-note), [Genspark Shop microphone guide](https://shop.genspark.ai/blogs/secondbrain-note/where-are-the-microphones), [FCC filing mirror](https://fccid.io/2BVQJ-GSA011) |
-| Renode | A machine needs a CPU and memory. Renode defines the board's devices and connections through a platform description. The published board examples do not establish a board for this model. A Renode implementation needs the board's actual CPU, memory map, boot path, and peripheral interfaces. [Renode machine documentation](https://renode.readthedocs.io/en/latest/basic/machines.html), [Renode supported boards](https://renode.readthedocs.io/en/latest/introduction/supported-boards.html) |
-| QEMU | Its Arm system documentation makes it a candidate if the board and CPU are confirmed to match a supported machine or a documented machine can be added. There is no evidence that the Note boots as an existing QEMU machine. [QEMU Arm system documentation](https://www.qemu.org/docs/master/system/target-arm) |
-
-The implementation has one host-side boundary for the local path check. No board, CPU, or image format is selected while these details are unverified. A firmware bridge needs to carry requests to the emulated peripherals and return responses generated by the running firmware.
-
-### Research access and fallbacks
-
-- Firecrawl retrieved the manufacturer's Help Center, shop update instructions, safety and warranty guide, terms, and the product page's sign-in screen. The sign-in screen supplied no host image information. [Genspark product portal](https://www.genspark.ai/secondbrain-note)
-- The official FCC search page returned an access denial via Firecrawl and was inaccessible with the built-in web reader. The FCC filing mirror supplied the record, including the certification and exhibit index. [FCC ID search](https://www.fcc.gov/oet/ea/fccid), [FCC filing mirror](https://fccid.io/2BVQJ-GSA011)
-- The built-in web reader was used after Firecrawl encountered access checks on both internal-photo exhibits, the manual, the WLAN test report, and the confidentiality letter at the FCC filing mirror. The photos and manual remained inaccessible through the mirror and the FCC attachment viewer. The WLAN result supplied exhibit metadata. The FCC filing mirror and the public text copy of the confidentiality letter identify a request to withhold schematics, block diagram, parts list, and operational description. The BT LE report text came from a public copy of the exhibit. [Internal photos 9341224](https://fccid.io/2BVQJ-GSA011/Internal-Photos/InternalPhotos-9341224), [Internal photos 9341282](https://fccid.io/2BVQJ-GSA011/Internal-Photos/Internal-photos-9341282), [Manual](https://fccid.io/2BVQJ-GSA011/User-Manual/User-Manual-9341231), [WLAN test report](https://fccid.io/2BVQJ-GSA011/Test-Report/2-4G-WLAN-9341216), [Confidentiality letter](https://fccid.io/2BVQJ-GSA011/Letter/FCC-Short-Long-Term-Confidentiality-Request-Rev4-1-9341281), [Letter text](https://manuals.plus/m/665636cb74860bc7a88effc39c485b4f9edddd414d665a05215f0ac17976fac2)
-- An alternate certification mirror and the bare shop product URL were also inaccessible with the built-in web reader after Firecrawl returned no content or a rate limit. Firecrawl was also rate limited for the active product listing, which the built-in web search could read. [Alternate certification mirror](https://fcc.report/FCC-ID/2BVQJ-GSA011), [Shop URL](https://shop.genspark.ai/products/secondbrain-note), [Active product listing](https://shop.genspark.ai/products/secondbrain-note-sale)
-
-## Verify execution
-
-Run the preflight regression tests without the recorder or a firmware image.
-
-```sh
-cargo test --locked --offline -p note-firmware
-```
-
-On macOS 27.4 with Apple silicon and Rust 1.99.1, all four CLI tests passed. They cover help, missing paths, directories, empty files, remote path syntax, and repeated rejection of a nonempty synthetic file. The diagnostic path produces no session output and preserves the input. These are checks of the local path boundary.
-
-The same host passed the package's format and Clippy checks and type-checked the package and its tests for Linux and Windows. The Linux and Windows commands below use cross-compilation targets.
-
-```sh
-cargo fmt -p note-firmware -- --check
-cargo clippy --locked --offline -p note-firmware --all-targets -- -D warnings
-cargo check --locked --offline -p note-firmware --all-targets --target x86_64-unknown-linux-gnu
-cargo check --locked --offline -p note-firmware --all-targets --target x86_64-pc-windows-msvc
-```
-
-All five execution gates are blocked. Retain sanitized evidence for each when model documentation and a permitted image become available.
-
-1. Verify the image version and digest against the manufacturer's documentation. Record instruction addresses and startup events that tie the execution to that image.
-2. Show that firmware accesses the virtual peripherals. Correlate a button and deterministic audio input with a recording-state change and a write to virtual storage.
-3. Use the public SDK in the Android app and in the iOS app. Match commands from each app to firmware-generated responses over the bridge.
-4. Verify recording controls, state events, file contents, disconnect and reconnect, and a headless restart in isolated sessions.
-5. Stop the firmware CPU during a connected session. Send a fresh command and verify that the response stops too.
+The SDK observes the advertisement for SKU `602` and protocol `24`. The FCC filing identifies a SecondBrain Note from MAINFUNC PTE. LTD as model `GSA011`, FCC ID `2BVQJ-GSA011`. The image header names SKU `602`. The filing does not link its model to that SKU. [SDK device notes](PROTOCOL.md), [FCC filing mirror](https://fccid.io/2BVQJ-GSA011)

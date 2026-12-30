@@ -2,7 +2,7 @@
 
 Unofficial Rust SDK for the Genspark SecondBrain Note. Use Rust on Linux, Windows and macOS, Kotlin on Android, or Swift on Apple platforms. The reference recorder advertises SKU 602 and protocol 24. The protocol number does not identify the firmware version.
 
-**Draft migration.** The software model runs locally. The [manufacturer firmware guide](docs/firmware.md) documents the official update process, unavailable host image and unverified board. There is no CPU boot or firmware-backed app connection. See [verification results](docs/migration/verification.md) and the [physical radio checklist](https://github.com/hyperlapse122/genspark-note/issues/7) before relying on a device connection.
+**Draft migration.** The software model runs locally. The manufacturer firmware boots and records in Renode with [files that you supply](docs/firmware.md). That emulator has no Bluetooth or Wi-Fi, so no app connects to it. See [verification results](docs/migration/verification.md) and the [physical radio checklist](https://github.com/hyperlapse122/genspark-note/issues/7) before relying on a device connection.
 
 ## Try a recorder without hardware
 
@@ -16,7 +16,7 @@ mkdir -p .local
 cargo run --locked -p note-emulator -- --port 0 > .local/bridge.json
 ```
 
-The [model guide](docs/emulator.md) covers the in-process Rust API, HTTP control, WebSocket GATT bridge, TCP transfer, fault injection and virtual clock. Stop the process with Ctrl+C and remove the ready file. The [firmware preflight](docs/firmware.md) accepts only an explicit local path and refuses to launch until a supported image and board can be established.
+The [model guide](docs/emulator.md) covers the in-process Rust API, HTTP control, WebSocket GATT bridge, TCP transfer, fault injection and virtual clock. Stop the process with Ctrl+C and remove the ready file. To run the manufacturer image instead of the model, follow the [firmware guide](docs/firmware.md).
 
 ## Choose an SDK
 

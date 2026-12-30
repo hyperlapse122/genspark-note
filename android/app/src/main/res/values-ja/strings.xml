@@ -81,5 +81,5 @@
     <string name="local_failure">この端末で操作を完了できませんでした。</string>
     <string name="try_simulator">模擬レコーダーを試す</string>
     <string name="local_model">ローカルシミュレーター</string>
-    <string name="firmware_unavailable">ファームウェアホストに接続できません。このレコーダーのファームウェアは対応ホストでの起動と動作を確認できていません。</string>
+    <string name="firmware_unavailable">ファームウェアエミュレーターはBluetoothとWi-Fiに対応していないため、このアプリから接続できません。</string>
 </resources>

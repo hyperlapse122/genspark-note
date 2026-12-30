@@ -12,3 +12,5 @@ ts	phase	decision	why	evidence	result
 2026-12-30T01:38+09:00	recovery	Defer inventory during an unrelated live take	The first audio burst raced a file-list request after reconnect	crates/note-sdk/tests/recorder.rs	Linux reproduced Busy and passed after the fix
 2026-12-30T01:41+09:00	checks	Check the first two BLE packet requests after Wi-Fi loss	Final bytes alone cannot distinguish resumption from a full restart	docs/migration/verification.md	Both installed host consumers observed packets 1 and 9
 2026-12-30T09:19+09:00	firmware	Defer the Renode board until an image is analyzed	The app sends opaque bytes and names no CPU	docs/firmware.md	Image requires a signed-in session
+2026-12-30T11:45+09:00	firmware	Run the unmodified image on a Renode model of the JL701N	The downloaded image and a public ROM listing identify the chip and its boot path	docs/firmware.md	Replaces the two earlier blocked entries. Radio and power core remain stand-ins
+2026-12-30T11:45+09:00	firmware	Take the chip key as an argument	Publishing it needs the owner's decision	crates/note-firmware/src/main.rs	No key, ROM or image data in the repository

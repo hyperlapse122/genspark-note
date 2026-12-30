@@ -4,10 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Local firmware preflight for the Genspark SecondBrain Note"
+description = "Runs a local Genspark SecondBrain Note firmware image in Renode"
 
 [dependencies]
 clap = "4"
+tempfile = "3"
 
 [dev-dependencies]
-tempfile = "3"
+note-audio = { path = "../note-audio" }

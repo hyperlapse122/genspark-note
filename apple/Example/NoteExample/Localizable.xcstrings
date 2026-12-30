@@ -513,18 +513,18 @@
         }
       }
     },
-    "Firmware connection is unavailable until firmware execution is verified.": {
+    "The firmware emulator has no Bluetooth or Wi-Fi, so this app cannot connect to it.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ファームウェアの実行を検証するまで接続できません。"
+            "value": "ファームウェアエミュレーターはBluetoothとWi-Fiに対応していないため、このアプリから接続できません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "펌웨어 실행을 검증한 뒤에 연결할 수 있어요."
+            "value": "펌웨어 에뮬레이터는 Bluetooth와 Wi-Fi를 지원하지 않아 이 앱에서 연결할 수 없어요."
           }
         }
       }

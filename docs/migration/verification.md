@@ -1,6 +1,6 @@
 # Migration verification
 
-Status on 2026-12-30 KST · **Draft**. A pass in one column does not establish results in any other environment. These tests never need real keys, the recorder, or an image except where explicitly identified. [Execution evidence still needed for firmware](../firmware.md#verify-execution) stays in this change. The only separate task is [physical radio verification #7](https://github.com/hyperlapse122/genspark-note/issues/7).
+Status on 2026-12-30 KST · **Draft**. A pass in one column does not establish results in any other environment. These tests never need real keys, the recorder, or an image except where explicitly identified. [Firmware execution](../firmware.md#verify-execution) stays in this change. The only separate task is [physical radio verification #7](https://github.com/hyperlapse122/genspark-note/issues/7).
 
 ## Baseline before removal
 
@@ -96,10 +96,33 @@ The following checks used disposable simulator leases and public synthetic input
 
 The simulator build now retains local signing and distinguishes a missing Keychain item from a storage error. The iOS tests use synthetic authorization states to exercise the Settings action and a disposable Keychain entry to check the signed test host. Refer to the [full simulator runner](../ios-bridge-test.md) for reproduction. These tests were added after the `ff26505` run above.
 
+## iOS follow-up on a second Mac
+
+These runs used macOS 27.4 arm64, Xcode 27.3 and the iPhone 18 Pro Simulator with iOS 27.3.
+
+| Environment and command | Expected | Observed |
+| --- | --- | --- |
+| `scripts/test-ios-bridge.sh` with a Simlock lease | Run the full app test bundle locally | At `e5b26cb` Xcode exited 70 because the leased simulator is in a separate device set. At `8c6aee2` the runner passes that set and nine tests passed with none skipped. |
+| `scripts/apple.sh all`, `python3 scripts/check-pack.py apple` | Package, build and run host tests | Passed at `8c6aee2`. Three consumer tests and 55 NoteAudio tests passed, including FFmpeg 9.1 interoperability. The unsigned generic arm64 build passed. |
+| `MicrophonePCMSource` in a disposable app | Record, interrupt, change route, pause and stop | At `e5b26cb` the app crashed at the first buffer. At `f3456ff` it saved and decoded 29 seconds. Synthetic interruption and route notifications behaved as specified. No real call or route change was tested. |
+| SwiftUI example with the host model | Import a new recording over Wi-Fi | Passed at `8c6aee2`. Host events showed Wi-Fi on and off and no BLE file request. |
+| SwiftUI example | Relaunch during a recording that the model no longer has | At `3aa694c` the app stayed on Recording interrupted with no action. At `8c6aee2` it offers Stop Recording and explains that the Note's button starts a new recording. |
+
+## Manufacturer firmware in Renode
+
+These runs used Linux x86_64, Renode 1.17.1 and image 1.4.6 with the SHA-256 in the [firmware guide](../firmware.md#the-image).
+
+| Procedure | Expected | Observed |
+| --- | --- | --- |
+| `cargo test -p note-firmware --test record -- --ignored` with the local files | Boot the unmodified image, record a tone, stop, and leave a valid file on the card | Passed in two runs of 70 and 86 seconds. The firmware wrote 8,240 bytes, which are 206 Opus packets. The CRC-32 in its index matched the file. |
+| Decode an earlier recording of the same tone with `note-audio` and FFmpeg | A 1 kHz tone | 1 kHz dominated. The components at 250, 500, 2,000 and 3,000 Hz were below 1% of it. |
+| `fsck.exfat` on the card | A consistent volume | Only the name hashes of the two files were wrong. The [firmware computes them differently](../firmware.md#the-image). |
+| `note-firmware` with a wrong chip key | Fail | The core stopped at its first instruction and the command exited with status 1. |
+
 ## Outstanding gates
 
 - The iOS Bluetooth system dialog and Settings transition require a radio-capable device. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
-- No authorized bootable SKU 602 firmware image, version, digest, CPU or board description was found. [Official update instructions](https://shop.genspark.ai/blogs/secondbrain-note/how-do-i-update-my-device-firmware) apply to the phone and paired recorder. The app's [authenticated download route](../firmware.md#how-the-app-gets-and-sends-the-firmware) is documented from static analysis. An unauthenticated request returned HTTP 403, so no image was obtained. All five [firmware gates](../firmware.md#verify-execution) remain open on this Draft. No firmware or derived data was committed.
+- The manufacturer firmware has no radio in Renode. Firmware [gates 3 to 5](../firmware.md#verify-execution), which need an app to talk to the firmware, remain open on this Draft. The power core is not executed. No firmware, ROM, key or derived data was committed.
 - No actual radio pass is claimed. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers only the physical SecondBrain Note tests.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.

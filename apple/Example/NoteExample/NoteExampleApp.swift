@@ -385,7 +385,7 @@ private struct ConnectionSheet: View {
             }
         } footer: {
             Text("Use the ready JSON from a host model running with public test keys.")
-            Text("Firmware connection is unavailable until firmware execution is verified.")
+            Text("The firmware emulator has no Bluetooth or Wi-Fi, so this app cannot connect to it.")
         }
     }
 

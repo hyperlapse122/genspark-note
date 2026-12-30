@@ -81,5 +81,5 @@
     <string name="local_failure">Could not finish the operation on this phone.</string>
     <string name="try_simulator">Try simulated recorder</string>
     <string name="local_model">Local simulator</string>
-    <string name="firmware_unavailable">Firmware connection is unavailable. This recorder’s firmware has not been booted and verified on a supported host.</string>
+    <string name="firmware_unavailable">The firmware emulator has no Bluetooth or Wi-Fi, so this app cannot connect to it.</string>
 </resources>
