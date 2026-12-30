@@ -203,9 +203,15 @@ private struct NoteScreen: View {
                         Button("Resume Recording", systemImage: "play.circle") { model.resume() }
                             .disabled(model.work != nil)
                     }
-                    Button("Stop Recording", systemImage: "stop.circle") { model.stop() }
-                        .disabled(model.work != nil)
                 }
+            }
+            if model.canStop {
+                Button("Stop Recording", systemImage: "stop.circle") { model.stop() }
+                    .disabled(model.work != nil)
+            }
+            if model.isUnconfirmed {
+                Text("Could not confirm this recording on the Note. To start a new recording, press the button on the Note.")
+                    .foregroundStyle(.secondary)
             }
             if let status = model.snapshot {
                 LabeledContent("Opus Packets", value: status.packets, format: .number)

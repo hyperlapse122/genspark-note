@@ -1575,6 +1575,22 @@
           }
         }
       }
+    },
+    "Could not confirm this recording on the Note. To start a new recording, press the button on the Note.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この録音をNoteで確認できませんでした。新しく録音するには、Noteのボタンを押してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note에서 이 녹음을 확인하지 못했어요. 새로 녹음하려면 Note의 버튼을 눌러 주세요."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

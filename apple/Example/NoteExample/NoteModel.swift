@@ -53,6 +53,9 @@ final class NoteModel: NSObject, AVAudioPlayerDelegate {
 
     var connected: Bool { snapshot?.connected == true }
     var phase: String { snapshot?.phase ?? "idle" }
+    var canStop: Bool { ["recording", "paused", "interrupted"].contains(phase) }
+    /// The Note is connected but reported neither this recording nor a finished file for it.
+    var isUnconfirmed: Bool { connected && phase == "interrupted" }
 
     func restorePhysicalOwner() {
         guard active == nil, let saved = UserDefaults.standard.string(forKey: "physical-owner") else { return }
