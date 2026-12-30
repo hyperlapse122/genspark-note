@@ -1,0 +1,10 @@
+connect
+start 1
+until recording 20
+control {"dropLink":true}
+!until idle
+state
+reconnect
+until recording 40
+stop
+list

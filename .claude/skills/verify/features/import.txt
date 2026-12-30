@@ -1,0 +1,13 @@
+connect
+control {"press":"start"}
+until recording 60
+control {"press":"stop"}
+until idle
+list
+!import NOTHING.raw
+!delete last
+import last
+import last
+delete last
+list
+status

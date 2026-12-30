@@ -1,0 +1,12 @@
+scan
+connect
+start 1
+until recording 20
+pause
+!start 1
+resume
+until recording 60
+stop
+events
+list
+status

@@ -1,0 +1,9 @@
+connect
+start 1
+until recording 440
+stop
+log
+control {"faults":{"disconnectWifiAfterPackets":1}}
+import last wifi
+log
+status

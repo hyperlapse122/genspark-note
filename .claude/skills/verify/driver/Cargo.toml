@@ -1,0 +1,13 @@
+# Not a member of the repository's workspace, so its checks and packages do not see it.
+[workspace]
+
+[package]
+name = "note-drive"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+note-bridge = { path = "../../../../crates/note-bridge" }
+note-sdk = { path = "../../../../crates/note-sdk" }
+serde_json = "1"

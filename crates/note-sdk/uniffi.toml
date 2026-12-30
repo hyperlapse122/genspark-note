@@ -1,0 +1,7 @@
+[bindings.kotlin]
+package_name = "dev.h82.note"
+cdylib_name = "note_sdk"
+
+[bindings.swift]
+module_name = "NoteSDK"
+ffi_module_name = "NoteSDKFFI"

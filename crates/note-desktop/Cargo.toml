@@ -1,0 +1,37 @@
+[package]
+name = "note-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+note-sdk = { path = "../note-sdk" }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+btleplug = "0.13.7"
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+note-gatt = { path = "../note-gatt" }
+zbus = "5"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_NetworkManagement_WiFi",
+  "Win32_NetworkManagement_Ndis",
+] }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+clap = { version = "4", features = ["derive"] }
+ctrlc = { version = "3", features = ["termination"] }

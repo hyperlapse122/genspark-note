@@ -1,4 +1,4 @@
-name: Apple tests
+name: Apple packages
 on:
   pull_request:
   push:
@@ -6,33 +6,30 @@ on:
 permissions:
   contents: read
 jobs:
-  swift:
+  apple:
     runs-on: macos-latest
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.1
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Install audio tools
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: |
+          brew install ffmpeg xcodegen
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
+          scripts/apple.sh all
+          python3 scripts/check-pack.py apple
+      - name: Exercise the shared host through the iOS test bundle
         run: |
-          brew install ffmpeg
-          ffmpeg -version
-          ffprobe -version
-      - name: Test pull requests without device credentials
-        if: github.event_name == 'pull_request'
-        run: swift test --package-path packages/react-native/ios/NoteKit --skip vendorKeysBuildAValidPacket
-      - name: Run the full suite on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          NOTE_APP_KEY: ${{ secrets.NOTE_APP_KEY }}
-          NOTE_AUTH_AES_KEY_HEX: ${{ secrets.NOTE_AUTH_AES_KEY_HEX }}
-        run: |
-          set -euo pipefail
-          : "${NOTE_APP_KEY:?Missing NOTE_APP_KEY}" "${NOTE_AUTH_AES_KEY_HEX:?Missing NOTE_AUTH_AES_KEY_HEX}"
-          log="$RUNNER_TEMP/notekit.log"
-          swift test --package-path packages/react-native/ios/NoteKit 2>&1 | tee "$log"
-          if grep -Ei 'Test .* skipped([:. ]|$)' "$log"; then
-            echo "::error::The full NoteKit suite must run without skips."
+          xcodebuild -project apple/Example/NoteExample.xcodeproj -scheme NoteExample -showdestinations > "$RUNNER_TEMP/devices"
+          phone=$(sed -nE '/Ineligible destinations/q
+            /platform:iOS Simulator,.*name:iPhone /s/.*id:([[:xdigit:]-]{36}),.*/\1/p' "$RUNNER_TEMP/devices" | sed -n '1p')
+          if [[ -z "$phone" ]]; then
+            echo "::error::No available iPhone simulator for NoteExample"
             exit 1
           fi
-          grep -F 'vendorKeysBuildAValidPacket() passed' "$log"
+          scripts/test-ios-bridge.sh target/apple/DerivedData/Build/Products/NoteExample_iphonesimulator*.xctestrun "platform=iOS Simulator,id=$phone"

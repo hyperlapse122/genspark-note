@@ -1,6 +1,2 @@
 [tools]
-node = "24.22.3"
-pnpm = "12.31.0"
-
-[hooks]
-postinstall = "pnpm install --frozen-lockfile"
+rust = "1.99.1"

@@ -1,0 +1,17 @@
+[package]
+name = "note-testing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+note-emulator = { path = "../note-emulator" }
+uniffi.workspace = true
+
+[dev-dependencies]
+note-bridge = { path = "../note-bridge" }
+serde_json = "1"

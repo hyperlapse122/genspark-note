@@ -1,0 +1,11 @@
+[package]
+name = "note-gatt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GATT client of the Genspark SecondBrain Note over any ATT channel"
+
+[dependencies]
+note-sdk = { path = "../note-sdk" }
+uuid = "1"

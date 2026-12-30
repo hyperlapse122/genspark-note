@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Note サンプル";
+"NSBluetoothAlwaysUsageDescription" = "SecondBrain Note を探して操作します。";
+"NSLocalNetworkUsageDescription" = "Wi-Fi 経由で Note から録音を直接取り込みます。";
