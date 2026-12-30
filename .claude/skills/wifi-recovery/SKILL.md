@@ -38,13 +38,13 @@ There are none. If you find a break that you are not asked to fix, add the rule 
 
 ## Does my change touch this?
 
-Sync commit: `79d0c85`
+Sync commit: `bce37a5`
 
 | Covered file | What to compare |
 | --- | --- |
 | `crates/note-desktop/src/wifi.rs` | `Switcher::{join, leave, recover, restore, record, lock}` and `Drop` run in the check. `state_directory`, `wait_until` and the validation of the SSID and password do not. |
 | `crates/note-desktop/src/wifi/linux.rs` | `impl Driver`. The check does not run it. Compare it with `impl Driver for Os` in `explore.rs`. |
-| `crates/note-desktop/src/wifi/macos.rs` | The same |
+| `crates/note-desktop/src/wifi/macos.rs` | `join` and `release`. macOS chooses the next network, so `elsewhere` is always true and `rejoin` does nothing. |
 | `crates/note-desktop/src/wifi/windows.rs` | The same |
 | `crates/note-desktop/src/wifi/core_wlan.m` | The macOS half of the driver |
 | `crates/note-desktop/src/lib.rs` | `recover_wifi`, `join_wifi` and `leave_wifi` forward to `Switcher`. |
@@ -72,6 +72,7 @@ When you change the behavior on purpose, change the rule in `World::check` or in
 
 - **A switch in the instant between `elsewhere` and `rejoin`.** No system offers a connect that applies only if nothing changed, so the harness does not count it.
 - **A connection that is still being set up.** On Windows, `elsewhere` counts only an established connection. On Linux, it also counts a connection that was in progress when `release` was called. One that starts after the release does not count, because NetworkManager can connect to any saved network by itself.
+- **The network after the Note on macOS.** The operating system chooses it, so `NetworkRestored` and the two `UserChoiceKept` rules say nothing about macOS beyond leaving the Note.
 - **Power loss.** The order of `sync_all` calls is not checked, and `restore` does not sync the directory after it removes the record.
 - **File errors.** A full disk or a damaged record is not simulated.
 - **The drivers themselves**, NetworkManager, CoreWLAN and WLAN. The harness assumes that a join in progress ends with its process.
