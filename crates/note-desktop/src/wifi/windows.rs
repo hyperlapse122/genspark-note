@@ -115,6 +115,12 @@ impl Driver for SystemWifi {
         })
     }
 
+    fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError> {
+        let current = Wlan::open()?.current(&guid(&record.adapter)?)?;
+        let note = wide(&record.profile_name());
+        Ok(current.is_some_and(|name| name != without_nul(&note)))
+    }
+
     fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError> {
         let (pairs, rest) = previous.as_chunks::<2>();
         if pairs.is_empty() || !rest.is_empty() || pairs.len() > 255 {

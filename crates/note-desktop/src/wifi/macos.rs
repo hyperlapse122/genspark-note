@@ -103,6 +103,19 @@ impl Driver for SystemWifi {
         })
     }
 
+    fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError> {
+        let adapters = self.adapters()?;
+        let adapter = adapters
+            .iter()
+            .find(|adapter| adapter.id == record.adapter)
+            .ok_or(NoteError::Network)?;
+        match &adapter.prior {
+            Prior::Connected(ssid) => Ok(ssid != record.ssid.as_bytes()),
+            Prior::Disconnected => Ok(false),
+            Prior::Unknown => Err(NoteError::Permission),
+        }
+    }
+
     fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError> {
         let iface = interface(&record.adapter)?;
         // CoreWLAN can restore directly using a saved password. If it could not

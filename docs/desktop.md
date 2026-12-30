@@ -45,7 +45,7 @@ The [Rust example](../crates/note-desktop/examples/note.rs) passes an `Arc<Deskt
 
 The adapter prefers a disconnected Wi-Fi interface. If it would have to take over a connected interface whose network it cannot read, it declines the switch. The SDK manages the TCP connection, file validation, and BLE fallback. Check `ImportResult::restore_failed` after a successful download and `Snapshot::restore_failed` after an error. If restoration fails after the file was saved, the example reports both outcomes.
 
-A recovery record is written before the switch. It contains the interface, temporary profile identifier, and previous network identity. The Note's Wi-Fi password goes directly to the OS API. When the operation ends, the adapter releases the temporary connection and tries to restore the previous network. The record stays on disk if either step fails, so a new process can retry. Startup recovery and the explicit recovery command use the same record.
+A recovery record is written before the switch. It contains the interface, temporary profile identifier, and previous network identity. The Note's Wi-Fi password goes directly to the OS API. When the operation ends, the adapter releases the temporary connection and tries to restore the previous network. If you connected that interface to another network in the meantime, the adapter keeps your choice. The record stays on disk if either step fails, so a new process can retry. Startup recovery and the explicit recovery command use the same record.
 
 ```sh
 cargo run -p note-desktop --example note -- recover-wifi
@@ -68,7 +68,7 @@ cargo clippy -p note-desktop --all-targets --no-deps -- -D warnings
 cargo run -p note-desktop --example note -- --help
 ```
 
-The tests use synthetic ATT packets and a fake Wi-Fi driver. They exercise association failure, cancellation, recovery after another process exits without cleanup, repeated recovery, a concurrent switch attempt, and restoration failure. The Windows tests also check the WLAN profile XML. These commands require no recorder or network switching.
+The tests use synthetic ATT packets and a fake Wi-Fi driver. They exercise association failure, cancellation, recovery after another process exits without cleanup, repeated recovery, a concurrent switch attempt, restoration failure, and a network that the user chose during or after an import. The Windows tests also check the WLAN profile XML. These commands require no recorder or network switching.
 
 ## Verify with a Note
 

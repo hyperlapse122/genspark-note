@@ -132,6 +132,21 @@ impl Driver for SystemWifi {
         Ok(())
     }
 
+    fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError> {
+        let conn = bus()?;
+        let root = proxy(&conn, ROOT, NM)?;
+        let path = device_path(&root, &record.adapter)?;
+        let device = proxy(&conn, path.as_str(), DEVICE)?;
+        let state: u32 = device.get_property("State").map_err(nm_error)?;
+        // After the release NetworkManager can start to connect to any saved network by itself.
+        // Only an established connection counts as a choice.
+        if state != 100 {
+            return Ok(false);
+        }
+        let current = current_uuid(&conn, &device)?;
+        Ok(current.is_some_and(|uuid| uuid != record.profile.to_string()))
+    }
+
     fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError> {
         let previous = std::str::from_utf8(previous).map_err(|_| NoteError::Corrupt)?;
         let conn = bus()?;

@@ -62,6 +62,8 @@ pub(crate) trait Driver {
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(), NoteError>;
     fn release(&mut self, record: &Recovery) -> Result<(), NoteError>;
+    /// Whether the adapter is connected to a network other than the Note's.
+    fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError>;
     fn rejoin(&mut self, record: &Recovery, previous: &[u8]) -> Result<(), NoteError>;
 }
 
@@ -122,10 +124,15 @@ impl<D: Driver> Switcher<D> {
         };
         let record = serde_json::from_slice::<Recovery>(&bytes).map_err(|_| NoteError::Corrupt)?;
         let released = self.driver.release(&record);
-        let rejoined = record
-            .previous
-            .as_ref()
-            .map_or(Ok(()), |previous| self.driver.rejoin(&record, previous));
+        // Look only after the release, because the user can choose another network until then.
+        let rejoined = match &record.previous {
+            Some(previous) => match self.driver.elsewhere(&record) {
+                Ok(true) => Ok(()),
+                Ok(false) => self.driver.rejoin(&record, previous),
+                Err(error) => Err(error),
+            },
+            None => Ok(()),
+        };
         released.and(rejoined)?;
         fs::remove_file(path).map_err(|_| NoteError::Io)
     }
@@ -341,6 +348,13 @@ mod tests {
             }
         }
 
+        fn elsewhere(&mut self, record: &Recovery) -> Result<bool, NoteError> {
+            Ok(self
+                .active
+                .as_ref()
+                .is_some_and(|active| *active != record.ssid))
+        }
+
         fn rejoin(&mut self, _: &Recovery, previous: &[u8]) -> Result<(), NoteError> {
             assert_eq!(previous, OLD);
             self.rejoined += 1;
@@ -451,6 +465,7 @@ mod tests {
         assert_eq!(switcher.driver.active.as_deref(), Some("oldprofile"));
         assert!(dir.path().join(JOURNAL).exists());
 
+        switcher.driver.active = None;
         switcher.driver.release_failed = false;
         switcher.driver.rejoin_failed = true;
         assert_eq!(switcher.leave(), Err(NoteError::Network));
@@ -458,6 +473,36 @@ mod tests {
 
         switcher.driver.rejoin_failed = false;
         switcher.leave().unwrap();
+        assert!(!dir.path().join(JOURNAL).exists());
+    }
+
+    #[test]
+    fn keeps_a_network_that_the_user_chose_during_an_import() {
+        let dir = tempdir().unwrap();
+        let mut switcher = Switcher::new(dir.path().into(), Fake::default());
+        join(&mut switcher).unwrap();
+        switcher.driver.active = Some("cafe".into());
+        switcher.leave().unwrap();
+        assert_eq!(switcher.driver.active.as_deref(), Some("cafe"));
+        assert!(!dir.path().join(JOURNAL).exists());
+    }
+
+    #[test]
+    fn recovery_keeps_a_network_that_the_user_chose_after_a_crash() {
+        let dir = tempdir().unwrap();
+        let mut killed = Switcher::new(dir.path().into(), Fake::default());
+        join(&mut killed).unwrap();
+        killed.lock = None;
+        drop(killed);
+        assert!(dir.path().join(JOURNAL).is_file());
+
+        let driver = Fake {
+            active: Some("cafe".into()),
+            ..Default::default()
+        };
+        let mut next = Switcher::new(dir.path().into(), driver);
+        next.recover().unwrap();
+        assert_eq!(next.driver.active.as_deref(), Some("cafe"));
         assert!(!dir.path().join(JOURNAL).exists());
     }
 
