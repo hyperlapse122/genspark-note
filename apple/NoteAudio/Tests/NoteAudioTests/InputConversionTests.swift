@@ -29,4 +29,23 @@ struct InputConversionTests {
             abs(output[$0] + output[$0 + 1]) < 0.0001
         })
     }
+
+    /// The audio engine delivers buffers on its own thread to a tap that main-actor code installed.
+    @MainActor
+    @Test func buffersFromTheAudioThreadReachTheMainActor() async throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        let conversion = try #require(InputConversion(from: format))
+        let samples = await withCheckedContinuation { continuation in
+            let tap = conversion.tap { block in
+                MainActor.assertIsolated()
+                continuation.resume(returning: block.count)
+            }
+            DispatchQueue(label: "audio").async {
+                let input = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4_800)!
+                input.frameLength = 4_800
+                tap(input, AVAudioTime(hostTime: 0))
+            }
+        }
+        #expect(samples > 0)
+    }
 }

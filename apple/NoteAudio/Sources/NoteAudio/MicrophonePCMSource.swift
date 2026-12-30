@@ -52,13 +52,10 @@ public final class MicrophonePCMSource: PCMSource {
 
             let id = UUID()
             captureID = id
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-                guard let block = conversion.interleavedSamples(buffer), !block.isEmpty else { return }
-                DispatchQueue.main.async { [weak self] in
-                    guard self?.captureID == id else { return }
-                    samples(block)
-                }
-            }
+            input.installTap(onBus: 0, bufferSize: 1024, format: format, block: conversion.tap { [weak self] block in
+                guard self?.captureID == id else { return }
+                samples(block)
+            })
             engine.prepare()
             do {
                 try engine.start()
@@ -160,6 +157,17 @@ final class InputConversion: @unchecked Sendable {
         }
         self.format = output
         self.converter = converter
+    }
+
+    /// The engine calls the block on its audio thread. A closure written in a main-actor method would
+    /// inherit that isolation, and Swift stops the process when such a closure runs on another thread.
+    func tap(
+        deliver: @escaping @MainActor ([Float]) -> Void
+    ) -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
+        { buffer, _ in
+            guard let block = self.interleavedSamples(buffer), !block.isEmpty else { return }
+            DispatchQueue.main.async { deliver(block) }
+        }
     }
 
     func interleavedSamples(_ input: AVAudioPCMBuffer) -> [Float]? {
