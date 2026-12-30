@@ -231,13 +231,12 @@ mod desktop {
                 Ok(())
             })();
         }
+        // A completed stop clears the session's packet count.
+        let received = session.snapshot().packets;
         let stopped = session.stop();
         active?;
-        let stopped = stopped?;
-        println!(
-            "Recording stopped. Received {} Opus packets.",
-            stopped.packets
-        );
+        stopped?;
+        println!("Recording stopped. Received {received} Opus packets.");
         Ok(())
     }
 

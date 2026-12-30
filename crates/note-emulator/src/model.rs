@@ -653,7 +653,16 @@ impl Note {
                 }
                 ("appkey", true)
             }
-            b"algkey" => ("algkey", self.approved()),
+            b"algkey" => {
+                if self.approved() {
+                    // The recorder answers with 16 bytes of its own, which are rarely valid UTF-8.
+                    self.send(
+                        "*DEV#algkey#",
+                        b"\xf0\x3c\x94\x03\xbd\x92\xec\x59\x47\x80\x52\xb8\x19\xff\x00\x01#",
+                    );
+                }
+                ("algkey", self.approved())
+            }
             _ => {
                 let Ok(text) = std::str::from_utf8(packet) else {
                     self.emit(json!({"kind": "command", "command": "malformed", "handled": false}));
@@ -682,16 +691,20 @@ impl Note {
         open_wifi: impl FnOnce() -> std::io::Result<AccessPoint>,
     ) -> bool {
         match name {
-            "ostype" => {}
+            "ostype" => self.say("*DEV#ostype#"),
             "rtc" => {
                 if first.is_empty() || !first.bytes().all(|byte| byte.is_ascii_digit()) {
                     return false;
                 }
-                return first
+                let set = first
                     .parse()
                     .ok()
                     .and_then(|seconds| self.clock.set_rtc(seconds))
                     .is_some();
+                if set {
+                    self.say(&format!("*DEV#rtc#0#{first}#"));
+                }
+                return set;
             }
             "bound" => {
                 self.bound = true;

@@ -98,6 +98,35 @@ pub enum Frame {
 #[derive(Default)]
 pub struct Decoder(Vec<u8>);
 
+/// Messages whose fields the client reads. The recorder also sends others.
+const PARSED: [&[u8]; 14] = [
+    b"appkey",
+    b"bound",
+    b"devrec",
+    b"record",
+    b"stream",
+    b"wifi",
+    b"mem",
+    b"listreq",
+    b"flist",
+    b"opusfile",
+    b"delfile",
+    b"fmtret",
+    b"unbound",
+    b"default",
+];
+
+/// The length after `*DEV#<name>#` of a message that the client ignores. It can have no fields at all, and
+/// `algkey` carries 16 arbitrary bytes. Such a message ends at the next one or with its notification.
+fn other_length(name: &[u8], rest: &[u8]) -> Option<usize> {
+    if name == b"algkey" && rest.get(16) == Some(&b'#') {
+        return Some(17);
+    }
+    rest.windows(5)
+        .position(|bytes| bytes == b"*DEV#")
+        .or_else(|| (rest.last().is_none_or(|b| *b == b'#')).then_some(rest.len()))
+}
+
 impl Decoder {
     pub fn push(&mut self, data: &[u8]) -> Result<(), NoteError> {
         if self.0.len().saturating_add(data.len()) > 2 * 1024 * 1024 {
@@ -131,6 +160,18 @@ impl Decoder {
         }
         if !data.starts_with(b"*DEV#") {
             return Err(NoteError::Corrupt);
+        }
+        if let Some(end) = data[5..].iter().position(|b| *b == b'#') {
+            if !PARSED.contains(&&data[5..5 + end]) {
+                return match other_length(&data[5..5 + end], &data[6 + end..]) {
+                    Some(length) => {
+                        self.0.drain(..6 + end + length);
+                        Ok(Some(Frame::Other))
+                    }
+                    None if data.len() <= 512 => Ok(None),
+                    None => Err(NoteError::Corrupt),
+                };
+            }
         }
         let mut fields = Vec::with_capacity(9);
         let mut at = 5;
@@ -238,7 +279,7 @@ impl Decoder {
             }
             "wifi" | "mem" | "listreq" | "flist" | "opusfile" | "delfile" | "fmtret"
             | "unbound" | "default" => Frame::Storage(data[..at + payload].to_vec()),
-            _ => Frame::Other,
+            _ => return Err(NoteError::Corrupt),
         };
         self.0.drain(..at + payload);
         Ok(Some(frame))
@@ -344,6 +385,36 @@ mod tests {
             d.next().unwrap(),
             Some(Frame::Record(1, Some("test.raw".into()), 0))
         );
+    }
+
+    #[test]
+    fn replies_that_the_client_ignores_do_not_disturb_the_next_message() {
+        // A recorder with protocol 24 answers the setup commands this way. Its algkey bytes are not UTF-8.
+        let mut algkey = b"*DEV#algkey#".to_vec();
+        algkey.extend([
+            0x59, 0x23, 0xf0, 0x3c, 0x94, 0x03, 0xbd, 0x92, 0xec, 0x59, 0x47, 0x80, 0x52, 0xb8,
+            0x19, 0xff,
+        ]);
+        algkey.push(b'#');
+        let button = b"*DEV#devrec#1#2#0#";
+        for other in [
+            &algkey[..],
+            b"*DEV#rtc#0#1735689600#",
+            b"*DEV#ostype#",
+            b"*DEV#version#a#b#",
+        ] {
+            let mut together = Decoder::default();
+            together.push(&[other, button].concat()).unwrap();
+            assert_eq!(together.next().unwrap(), Some(Frame::Other));
+            assert_eq!(together.next().unwrap(), Some(Frame::Button(1, 2)));
+
+            let mut apart = Decoder::default();
+            apart.push(other).unwrap();
+            assert_eq!(apart.next().unwrap(), Some(Frame::Other));
+            assert_eq!(apart.next().unwrap(), None);
+            apart.push(button).unwrap();
+            assert_eq!(apart.next().unwrap(), Some(Frame::Button(1, 2)));
+        }
     }
 
     #[test]

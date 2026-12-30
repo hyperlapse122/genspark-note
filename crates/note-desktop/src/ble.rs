@@ -100,6 +100,18 @@ impl Bluetooth {
                 Err::<(), _>(NoteError::Disconnected)
             };
             let collected = timeout(Duration::from_millis(timeout_ms.into()), collect).await;
+            // BlueZ clears the signal strength of every device when the scan stops.
+            let mut properties = Vec::new();
+            if collected.is_err() {
+                for id in seen {
+                    let Ok(peripheral) = deadline(adapter.peripheral(&id)).await else {
+                        continue;
+                    };
+                    if let Ok(Some(found)) = deadline(peripheral.properties()).await {
+                        properties.push((id, peripheral, found));
+                    }
+                }
+            }
             let stopped = deadline(adapter.stop_scan()).await;
             if let Ok(result) = collected {
                 result?;
@@ -107,13 +119,7 @@ impl Bluetooth {
             stopped?;
 
             let mut results = Vec::new();
-            for id in seen {
-                let Ok(peripheral) = deadline(adapter.peripheral(&id)).await else {
-                    continue;
-                };
-                let Ok(Some(properties)) = deadline(peripheral.properties()).await else {
-                    continue;
-                };
+            for (id, peripheral, properties) in properties {
                 let name = properties.advertisement_name.or(properties.local_name);
                 if name.as_deref() != Some(NAME) {
                     continue;

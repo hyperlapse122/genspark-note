@@ -79,7 +79,7 @@ impl Link {
 
 fn release(runtime: &Runtime, peripheral: &Peripheral) {
     // BlueZ can hold its own reference to the physical link after the socket closes.
-    let _ = runtime.block_on(timeout(CLOSE, peripheral.disconnect()));
+    let _ = runtime.block_on(async { timeout(CLOSE, peripheral.disconnect()).await });
 }
 
 #[repr(C)]
