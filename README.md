@@ -2,7 +2,7 @@
 
 Unofficial Rust SDK for the Genspark SecondBrain Note. Use Rust on Linux, Windows and macOS, Kotlin on Android, or Swift on Apple platforms. The reference recorder advertises SKU 602 and protocol 24. The protocol number does not identify the firmware version.
 
-**Draft migration.** The software model runs locally. The manufacturer firmware boots and records in Renode with [files that you supply](docs/firmware.md). That emulator has no Bluetooth or Wi-Fi, so no app connects to it. See [verification results](docs/migration/verification.md) and the [physical radio checklist](https://github.com/hyperlapse122/genspark-note/issues/7) before relying on a device connection.
+**Draft migration.** The software model runs locally. The manufacturer firmware boots and records in Renode with [files that you supply](docs/firmware.md). The Rust `Session` can connect to it over a modeled Bluetooth link. The Android and iOS apps cannot. See [verification results](docs/migration/verification.md) and the [physical radio checklist](https://github.com/hyperlapse122/genspark-note/issues/7) before relying on a device connection.
 
 ## Try a recorder without hardware
 

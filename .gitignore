@@ -3,7 +3,10 @@ dist/
 *.tgz
 .env*
 /.agents/skills/
-/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/verify/
+!/.claude/skills/wifi-recovery/
+__pycache__/
 /.agent/skills/
 /.cursor/skills/
 /.gemini/skills/

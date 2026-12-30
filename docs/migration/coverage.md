@@ -84,8 +84,9 @@ instrumentation and simulator tests are distinct from host tests.
 - Linux, Windows and macOS adapter builds and platform tests need their own
   operating systems. Mock-driver tests establish only their tested contract.
 - The manufacturer image boots and records in Renode on the board model of
-  `note-firmware`. That model has no radio and does not execute the power core,
-  so neither app communicates with the firmware. The model's limits and the
-  local-only image policy are in [the firmware guide](../firmware.md).
+  `note-firmware`. The Rust `Session` connects to it over a modeled Bluetooth LE
+  baseband. Neither app can connect to it, and the power core is not executed.
+  The model's limits and the local-only image policy are in
+  [the firmware guide](../firmware.md).
 - The exact set of passing tests and app runs can change while this migration
   is being completed. Read the verification report before relying on a result.

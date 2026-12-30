@@ -189,7 +189,7 @@ is `dev.h82.note.example`.
 | Choose a connection | Set Up Connection | Connection settings |
 | Use public keys with a local model | Try Simulated Note | Standalone simulation |
 | Use a host model | Host Bridge and a ready JSON file | Host bridge and ready details |
-| Check firmware availability | Host Bridge setup says that the firmware emulator has no radio | Firmware host says that the firmware emulator has no radio |
+| Check firmware availability | Host Bridge setup says that the app cannot connect to the firmware emulator | Firmware host says that the app cannot connect to the firmware emulator |
 | Approve binding | Bind and Connect | Confirm recorder binding |
 | Start, pause, resume, end and monitor | Recording and Opus Packets | Recording and packet count |
 | View storage and transfer a file | Refresh Recordings → Import | Refresh recordings → import |
@@ -238,4 +238,4 @@ xcodebuild build -project apple/Example/NoteExample.xcodeproj -scheme NoteExampl
 
 A physical Note and owner-approved keys are needed to verify iOS Bluetooth
 and Wi-Fi radio behavior and network restoration. The app
-cannot connect to the [firmware emulator](firmware.md), which has no radio.
+cannot connect to the [firmware emulator](firmware.md).
