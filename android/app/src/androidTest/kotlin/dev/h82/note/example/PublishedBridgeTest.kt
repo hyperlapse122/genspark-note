@@ -1,5 +1,6 @@
 package dev.h82.note.example
 
+import android.app.Application
 import android.media.MediaPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -51,6 +52,37 @@ class PublishedBridgeTest {
             }
         } finally {
             directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun appKeepsUpWithLiveAudio() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val model = NoteModel(instrumentation.targetContext.applicationContext as Application)
+        fun awaitState(ready: (NoteScreenState) -> Boolean): NoteScreenState {
+            val deadline = System.nanoTime() + 10_000_000_000
+            while (!ready(model.state.value) && System.nanoTime() < deadline) Thread.sleep(20)
+            return model.state.value.also { assertTrue(ready(it)) }
+        }
+        instrumentation.runOnMainSync {
+            model.foreground(true)
+            model.open(Source.LOCAL, "live-audio-${System.nanoTime()}", null, false, null)
+        }
+        try {
+            awaitState { it.snapshot?.connected == true && !it.busy }
+            instrumentation.runOnMainSync { model.record(1) }
+            val before = awaitState { it.snapshot?.phase == "recording" && !it.busy }.snapshot!!.packets
+            Thread.sleep(3_000)
+            val received = model.state.value.snapshot!!.packets - before
+            // The recorder sends 50 packets a second.
+            assertTrue("Only $received packets in 3 seconds", received >= 100uL)
+            instrumentation.runOnMainSync { model.stop() }
+            awaitState { it.snapshot?.phase == "idle" && !it.busy }
+        } finally {
+            instrumentation.runOnMainSync {
+                model.foreground(false)
+                model.changeConnection()
+            }
         }
     }
 

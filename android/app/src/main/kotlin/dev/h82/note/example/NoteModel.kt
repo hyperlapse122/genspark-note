@@ -70,12 +70,14 @@ internal class NoteModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             while (isActive) {
                 val target = connection
+                var polled = false
                 if (foreground && target != null && state.value.snapshot?.connected == true && !state.value.busy) {
                     try {
                         commands.withLock {
                             if (connection === target && !state.value.busy) {
                                 val snapshot = withContext(Dispatchers.IO) { target.session.poll(150u) }
                                 mutable.update { it.copy(snapshot = snapshot) }
+                                polled = true
                             }
                         }
                     } catch (error: NoteException) {
@@ -83,7 +85,9 @@ internal class NoteModel(private val app: Application) : AndroidViewModel(app) {
                         if (connection === target) mutable.update { it.copy(snapshot = snapshot, issue = error.label()) }
                     }
                 }
-                delay(100)
+                // One poll reads one message. A recording sends 50 a second, so a pause here would
+                // let them pile up until the transport closes the link.
+                if (!polled) delay(100)
             }
         }
     }

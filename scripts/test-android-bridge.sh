@@ -38,4 +38,4 @@ IFS= read -r -t 30 startup < "$work/ready"
 printf '%s\n' "$startup" | "${device[@]}" shell -T 'run-as dev.h82.note.example sh -c "cat > files/note-bridge.json"'
 unset startup
 "${device[@]}" shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/result"
-grep -F 'OK (2 tests)' "$work/result"
+grep -F 'OK (3 tests)' "$work/result"
