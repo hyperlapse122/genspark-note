@@ -1,32 +1,42 @@
-# Android and Kotlin
+# Genspark Note for Android
 
-The Android SDK targets API 29 and later because it uses the local-only Wi-Fi network request API. The previous Expo module inherited the minimum SDK from its consumer. See the [Android Wi-Fi network request API](https://developer.android.com/reference/android/net/wifi/WifiNetworkSpecifier). Build with JDK 17 or 21, Android SDK 36, build tools 36.0.0, NDK 28.2.13676358, and the checked-in Gradle 8.13 wrapper. The NDK build uses API 29 and includes arm64-v8a, armeabi-v7a, x86_64, and x86. Gradle compiles Kotlin with 2.2.20 and uses JNA 5.18.1 with the UniFFI 0.33.0 bindings. The SDK uses Java 17 bytecode. The local JVM test JAR contains native binaries for the build host's OS and architecture.
+To add the SDK to your own app, follow the [Kotlin quickstart](../docs/quickstart/kotlin.md). This page covers the Compose example app, the packages built from source, and Bluetooth integration.
 
-## Build and verify
+The SDK targets API 29 and later because it uses the [local-only Wi-Fi network request API](https://developer.android.com/reference/android/net/wifi/WifiNetworkSpecifier). It uses Java 17 bytecode and JNA with the UniFFI bindings.
 
-Run these commands on macOS or Linux with the Android SDK and Rust installed.
+## Build the example from source
+
+Install the [Android build tools](../docs/build.md#install-the-build-tools). From the repository root, run:
 
 ```sh
-export ANDROID_HOME=/path/to/android/sdk
-export JAVA_HOME=/path/to/jdk
-cargo install cargo-ndk --version 4.1.2 --locked
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-scripts/android.sh
+python3 tools/bindings.py android
+python3 tools/bindings.py host
+android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest
 ```
 
-The script runs `scripts/generate.sh`, cross-compiles the SDK and bridge with cargo-ndk, builds the host SDK, publishes the local Maven artifacts, runs JUnit in the isolated JVM consumer, and builds the app and Android test APKs. `NOTE_ANDROID_ABIS="arm64-v8a x86_64"` limits a local build to the named ABIs. `scripts/android.sh --reuse-native` rebuilds the Kotlin projects from the already staged native libraries and bindings. Rebuild the native inputs after editing Rust or changing UniFFI versions.
+For a smaller local build on an ARM64 emulator, use `python3 tools/bindings.py android --debug --arm64-only` and add `-PnoteAbi=arm64-v8a` to the APK build. Build all supported ABIs before publishing Android AARs. The generated Kotlin and native outputs under `target/dist` are build inputs. The app APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-The repository is at `android/build/maven`. Add it to the consumer's repositories with a content filter for `dev.h82.note`, along with Google Maven and Maven Central. Both Gradle consumers under `android/` use these coordinates and resolve the published artifacts without including the producer as a subproject. Consumers need Gradle and a JDK. The Android consumer also needs the Android SDK.
+## Build the packages from source
 
-| Artifact | Use |
-| --- | --- |
-| `dev.h82.note:note-sdk:0.3.0` | Production Android SDK with the Rust session, native transport adapters, and transitive JNA runtime |
-| `dev.h82.note:note-testing:0.3.0` | Android test bridge with a local model, host connections, and public test keys |
-| `dev.h82.note:note-host-testing:0.3.0` | Host JVM test SDK with the software model, Kotlin SDK, and bridge bindings |
+The SDK AAR, test AAR, and host JAR use group `dev.h82.note`. The example app includes the test AAR to offer the simulated recorder. If your app only connects to physical recorders, depend on `note-sdk` alone.
 
-The Gradle packager checks that the production AAR contains only its corresponding native library and that the app APK includes the SDK, bridge, and JNA for each staged ABI. The app APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The instrumentation APK is `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`. The JVM test report is under `android/host-consumer/build/reports/tests/test/`.
+| Artifact | Type | Main API |
+| --- | --- | --- |
+| `note-sdk` | Android AAR | `Session`, `Transport`, `AndroidTransport` |
+| `note-testing` | Android AAR | `BridgeTransport`, `TestKeys` |
+| `note-host-testing` | JVM JAR with the native libraries of the build host | `TestDevice`, `BridgeTransport`, `Session` |
 
-## Kotlin API
+Run `android/gradlew -p android :sdk:publish :testing:publish :host-testing:publish` to write the local Maven repository to `android/build/maven`. Both standalone consumers use this repository by default and accept `-PnoteRepository=/absolute/path` for a different local Maven repository. To use it in your own project, add it to the consumer's repositories with a content filter for `dev.h82.note`, along with Google Maven and Maven Central.
+
+To test a published release with the same consumers, set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to a [classic token](../docs/quickstart/kotlin.md#store-a-github-token), then run:
+
+```sh
+repository=https://maven.pkg.github.com/hyperlapse122/genspark-note
+android/gradlew -p android/consumer assembleDebug assembleDebugAndroidTest -PnoteRepository="$repository"
+android/gradlew -p android/host-consumer test -PnoteRepository="$repository"
+```
+
+## Connect over Bluetooth
 
 Use `dev.h82.note.android.AndroidTransport(context)` on Android. Request the permissions returned by `AndroidTransport.bluetoothPermissions` before scanning, and `AndroidTransport.wifiPermissions` before enabling an import over Wi-Fi. Android prompts the user to join the recorder's local network and the SDK waits up to 60 seconds for the answer. The recorder drops Bluetooth while its network is on. If the user declines, the import continues over Bluetooth when the recorder returns, which takes about 90 seconds. During the transfer, the adapter routes newly created sockets in the process over that network and then restores the previous process binding. Serialize Wi-Fi imports across sessions in the same process.
 
@@ -60,7 +70,7 @@ Handle typed `NoteException` subclasses in Kotlin. The transport distinguishes a
 
 The physical key form takes a 16-character printable ASCII app key and a 32-character hexadecimal authentication key. The optional **Save keys on this device** setting encrypts them under the Android Keystore and scopes the encrypted file to the owner. Clearing the checkbox and opening a session with keys removes that saved copy. Real keys are entered on the device. Keep the owner stable when recovering a recording or a partial transfer. After a process restart, open that owner's session, scan, and select the same recorder to reconcile its state.
 
-## Model and firmware connections
+## Connect the example to a model
 
 Select **Try simulated recorder** for a fresh model inside the app. This path opens and connects a recorder in one step with no host details.
 
@@ -82,7 +92,7 @@ adb shell run-as dev.h82.note.example mkdir -p files
 adb shell -T 'run-as dev.h82.note.example sh -c "cat > files/note-bridge.json"' < "$launch_details"
 ```
 
-Launch **SecondBrain Note**. The app loads the private JSON and shows **Host details loaded**. This is an explicit provisioning file. Remove it with `adb shell run-as dev.h82.note.example rm -f files/note-bridge.json` when finished. The **Firmware host** choice explains that the app cannot connect to the [firmware emulator](firmware.md).
+Launch **SecondBrain Note**. The app loads the private JSON and shows **Host details loaded**. This is an explicit provisioning file. Remove it with `adb shell run-as dev.h82.note.example rm -f files/note-bridge.json` when finished. The **Firmware host** choice explains that the app cannot connect to the [firmware emulator](../docs/firmware.md).
 
 1. Open the session, choose **Scan for Note**, and select the recorder. Enable registration only for the test recorder or a device you are authorized to register.
 2. Select a recording quality and use **Start recording** or **Simulate start button**. Check the recording phase and the Opus packet count. Pause, resume, and stop with the recorder controls.
@@ -94,7 +104,7 @@ The app runs foreground polling and stops playback when backgrounded. A transfer
 
 ## Test SDK examples
 
-Run `android/gradlew -p android/host-consumer test` after publishing. Each JUnit case uses its own host model and temporary directory. It uses the same SDK API as the app.
+Run `android/gradlew -p android/host-consumer test` after publishing to the local Maven repository. Each JUnit case uses its own host model and temporary directory. It uses the same SDK API as the app.
 
 ```kotlin
 TestDevice().use { device ->
@@ -111,45 +121,4 @@ TestDevice().use { device ->
 }
 ```
 
-For the mobile integration case, provision a fresh model using the private JSON steps above, install both APKs, then run the instrumentation test.
-
-```sh
-adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w dev.h82.note.example.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-The test uses a bridge control handle and a separate SDK session connected to the same model. It starts from the modeled button, drops the link, reconnects, ends the recording, interrupts Wi-Fi after one packet, and checks the imported length and CRC. With the model's default packet sizes, `control.events(0u)` must show a BLE probe for packet 1 followed by a request for packet 9, just past the 8,192 bytes saved over Wi-Fi. The test compares the file with a separate BLE download. Start a fresh host per run so the test starts with an empty recorder.
-
-The local test also prepares and starts the verified Ogg in Android's media player. To run this case without a host, select it directly.
-
-```sh
-adb shell am instrument -w \
-  -e class 'dev.h82.note.example.PublishedBridgeTest#localModelImportsAndPreparesVerifiedOggWithoutHost' \
-  dev.h82.note.example.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-
-## Migration map
-
-| Previous Android or demo behavior | Implementation |
-| --- | --- |
-| Expo scan events and manual browser advertisement entry | Android scan supplies the OS handle, RSSI, and exact manufacturer bytes to the Rust parser |
-| Expo BLE authentication, capture state, owner changes, and file import | UniFFI session API with an Android byte transport and owner-scoped storage |
-| Android AP join and Android-owned TCP socket | Android requests and temporarily binds the local-only network. Rust opens the socket and handles download and recovery. |
-| Native Kotlin audio container construction | Rust writes and verifies the recording container. Android plays the verified Ogg with the platform media player. |
-| Node and browser test recorder | The host JVM JAR starts the model in process. The device app uses the separate Android bridge AAR. |
-| Browser demo recording and storage controls | Compose provides connection, recording, recovery, import, cancellation, and playback with English, Korean, and Japanese resources. |
-
-The former Android implementation discarded a standard GATT battery reading of zero. The adapter now preserves it and leaves protocol interpretation in Rust. Discovery reconstructs the leading two manufacturer bytes removed by the Android scan API before passing the advertisement to Rust. Binding remains explicit.
-
-The Plaud migration served as a reference for pinned Gradle tooling, native library publication, and a consumer build that resolves Maven coordinates. Note uses its own BLE service, protocol, keys, state, and Compose screens. Its Compose app itself exercises the published artifacts, so a second Android sample project is unnecessary.
-
-Real Bluetooth radio behavior, Note access-point association, and physical-device route restoration require the physical-device verification lane. A model run demonstrates app and SDK behavior against the test protocol. The [firmware emulator](firmware.md) runs the manufacturer image, but only a Rust program can connect to it, so it cannot stand in for the device here.
-
-## Local verification
-
-On macOS arm64 with Temurin 21.0.13.1 and `ANDROID_NDK_HOME` set to NDK 29.0.14206865, `CARGO_NET_OFFLINE=true scripts/android.sh` published all three Maven artifacts and built both APKs. The native artifacts were checked for all four ABIs. APK signatures and 16 KiB ZIP alignment passed.
-
-The five published-host JUnit cases covered recorder button events, app commands, link recovery, authentication errors, Wi-Fi interruption with a byte-for-byte Bluetooth comparison, cancellation and retry, and startup of an embedded model. Two app unit tests covered localhost URL translation, token redaction, and rejecting addresses outside the allowed loopback scope. The Android instrumentation APK was built for the local model and separate host model cases.
-
-Run `scripts/test-android-bridge.sh` after building both APKs on a host with a fresh Android Emulator. The script starts an isolated model, provisions a private ready file, runs the three instrumentation tests, and checks the runner summary. The recovery test compares the imported bytes to a separate BLE download. Running this script requires a disposable test emulator with no existing bridge configuration.
+See [Verification](VERIFICATION.md) for the emulator tests, the behavior mapping, and the hardware checks.

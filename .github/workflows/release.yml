@@ -1,0 +1,181 @@
+name: Publish SDK
+on:
+  workflow_dispatch:
+concurrency: publish-sdk
+permissions:
+  contents: read
+jobs:
+  main-ci:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Require successful main CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --commit "$GITHUB_SHA" --status success --json event \
+            --jq '.[].event' | grep -Ex 'push|workflow_dispatch'
+  rust:
+    needs: main-ci
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: cargo test --locked --workspace
+  android:
+    needs: main-ci
+    runs-on: macos-latest
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: test "$(uname -m)" = arm64
+      - name: Download from the mirror of Maven Central
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+      - name: Install the Android toolchain
+        run: |
+          sdkmanager 'ndk;29.0.14206865' 'platforms;android-36' 'build-tools;36.0.0'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+      - run: python3 tools/bindings.py host
+      - run: python3 tools/bindings.py android
+      - run: bash tools/check-android.sh
+      - name: Check the Maven files before uploading
+        env:
+          NOTE_APP_KEY: ${{ secrets.NOTE_APP_KEY }}
+          NOTE_AUTH_AES_KEY_HEX: ${{ secrets.NOTE_AUTH_AES_KEY_HEX }}
+        run: |
+          test -n "$NOTE_APP_KEY" && test -n "$NOTE_AUTH_AES_KEY_HEX"
+          export PUBLIC_CHECK_VALUES="$NOTE_APP_KEY"$'\n'"$NOTE_AUTH_AES_KEY_HEX"
+          python3 tools/check-sdk.py --android-packages
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: checked-android-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: android/build/maven/dev/h82/note/
+  apple:
+    needs: main-ci
+    runs-on: macos-latest
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: test "$(uname -m)" = arm64
+      - run: brew install ffmpeg xcodegen
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios x86_64-apple-darwin
+      - run: python3 tools/bindings.py host
+      - run: python3 tools/bindings.py apple
+      - run: bash tools/check-apple.sh
+      - name: Check the Swift package before uploading
+        env:
+          NOTE_APP_KEY: ${{ secrets.NOTE_APP_KEY }}
+          NOTE_AUTH_AES_KEY_HEX: ${{ secrets.NOTE_AUTH_AES_KEY_HEX }}
+        run: |
+          test -n "$NOTE_APP_KEY" && test -n "$NOTE_AUTH_AES_KEY_HEX"
+          export PUBLIC_CHECK_VALUES="$NOTE_APP_KEY"$'\n'"$NOTE_AUTH_AES_KEY_HEX"
+          python3 tools/check-sdk.py --apple-packages
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: checked-apple-${{ github.run_attempt }}
+          if-no-files-found: error
+          compression-level: 0
+          path: target/dist/NoteSwiftPackages.zip
+  package:
+    needs: [rust, android, apple]
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.android.outputs.artifact-id || 'missing' }}
+          merge-multiple: true
+          path: android/build/maven/dev/h82/note/
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.apple.outputs.artifact-id || 'missing' }}
+          merge-multiple: true
+          path: target/dist/
+      - name: Restore the generated Apple bindings
+        run: unzip -q target/dist/NoteSwiftPackages.zip 'apple/Generated/*' 'apple/HostTesting/Generated/*'
+      - name: Check source and local package contents
+        env:
+          NOTE_APP_KEY: ${{ secrets.NOTE_APP_KEY }}
+          NOTE_AUTH_AES_KEY_HEX: ${{ secrets.NOTE_AUTH_AES_KEY_HEX }}
+        run: |
+          test -n "$NOTE_APP_KEY" && test -n "$NOTE_AUTH_AES_KEY_HEX"
+          export PUBLIC_CHECK_VALUES="$NOTE_APP_KEY"$'\n'"$NOTE_AUTH_AES_KEY_HEX"
+          python3 scripts/public-check.py --history
+          python3 tools/check-sdk.py --packages
+          python3 tools/package-swift.py
+          git add Package.swift apple/Sources/{NoteSDK,NoteTesting}/Bindings.swift
+          python3 scripts/public-check.py --staged
+          python3 scripts/public-check.py --archive target/dist/*FFI.zip
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: checked-sdk-${{ github.run_attempt }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            Package.swift
+            apple/Sources/*/Bindings.swift
+            target/dist/*FFI.zip
+            android/build/maven/
+  publish:
+    needs: package
+    permissions:
+      contents: write
+      packages: write
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id || 'missing' }}
+          merge-multiple: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Publish the checked files
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          bash tools/publish-tag.sh "$version"
+  consumers:
+    needs: publish
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/consumers.yml

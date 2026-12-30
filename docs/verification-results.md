@@ -1,10 +1,12 @@
-# Migration verification
+# Verification results
 
-Status on 2026-12-30 KST · **Draft**. A pass in one column does not establish results in any other environment. These tests never need real keys, the recorder, or an image except where explicitly identified. [Firmware execution](../firmware.md#verify-execution) stays in this change. The runs with a real recorder that [issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) asked for are below.
+This is a record of past runs. Commands, paths and package names are those of the commit that each run used. The repository has since moved the scripts to `tools/` and renamed `note-bridge` to `note-testing` and the earlier `note-testing` to `note-host`. See [verification](verification.md) for the current commands.
+
+Status on 2026-12-30 KST · **Draft**. A pass in one column does not establish results in any other environment. These tests never need real keys, the recorder, or an image except where explicitly identified. [Firmware execution](firmware.md#verify-execution) stays in this change. The runs with a real recorder that [issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) asked for are below.
 
 ## Baseline before removal
 
-The original and archived sources came from `157dbeb2a4fee9061fce2f347f4918d91aa6148b`. The [inventory](files.tsv) records the Git blobs. The [coverage map](coverage.md) gives suite-level correspondence and counts.
+The original and archived sources came from `157dbeb2a4fee9061fce2f347f4918d91aa6148b`. The [inventory](migration/files.tsv) records the Git blobs. The [coverage map](migration/coverage.md) gives suite-level correspondence and counts.
 
 | Environment and command | Expected | Observed |
 | --- | --- | --- |
@@ -15,7 +17,7 @@ The original and archived sources came from `157dbeb2a4fee9061fce2f347f4918d91aa
 | `xcrun swift test --package-path packages/react-native/ios/NoteKit --skip vendorKeysBuildAValidPacket` | Run non-secret NoteKit tests | 138 tests in 16 suites. Initial run skipped two FFmpeg tests. Repeating on the archived source with ffmpeg and ffprobe on PATH removed both skips. Vendor test excluded. |
 | Kotlin 2.2.20 JVM compiler and JUnitCore 4.13.2, baseline NoteAudio, NoteProtocol and NoteProtocolTest sources with a public-test BuildConfig | Original Kotlin vectors | Nine passed. This was a JVM source test, with no Expo app runtime. |
 
-The default non-Apple Swift installation lacked Foundation and PackageDescription. Xcode's Swift resolved the build. A non-Apple `cc` also failed on Apple targets with a missing iconv library and an unsupported target flag. Pointing PATH to Xcode's system tools resolved these errors. Use the [build instructions](../../README.md#build-from-source).
+The default non-Apple Swift installation lacked Foundation and PackageDescription. Xcode's Swift resolved the build. A non-Apple `cc` also failed on Apple targets with a missing iconv library and an unsupported target flag. Pointing PATH to Xcode's system tools resolved these errors. Use the [build instructions](build.md).
 
 ## Rust and tooling
 
@@ -29,7 +31,7 @@ The default non-Apple Swift installation lacked Foundation and PackageDescriptio
 | `python3 scripts/check-migration.py` and `python3 scripts/check-pack.py source` | Exact baseline tree, current paths, package versions, license inventory, production graph | Passed with the baseline Git object present. Source-only exports also passed structural checks. Omitting or duplicating a mapping was rejected. |
 | `python3 scripts/notices.py --check`, `actionlint`, `shellcheck scripts/*.sh` | Reproducible notices, valid workflows and shell scripts | Passed locally. The notices cover 264 locked Cargo dependencies and the native library runtimes. |
 
-The first recovery tests reproduced eight packets leaking to another owner and a completed recording stuck in `ending`. The fixed tests require zero foreign packets and resolve the completed file. A second regression reproduced a TCP resume waiting for packet 3 after receiving the wrong request. The fix seeks from the durable checkpoint after probing packet width. See [recorder tests](../../crates/note-sdk/tests/recorder.rs) and [storage tests](../../crates/note-sdk/src/storage/tests.rs).
+The first recovery tests reproduced eight packets leaking to another owner and a completed recording stuck in `ending`. The fixed tests require zero foreign packets and resolve the completed file. A second regression reproduced a TCP resume waiting for packet 3 after receiving the wrong request. The fix seeks from the durable checkpoint after probing packet width. See [recorder tests](../crates/note-sdk/tests/recorder.rs) and [storage tests](../crates/note-sdk/src/storage/tests.rs).
 
 At `b9d01be` the [Ubuntu job](https://github.com/hyperlapse122/genspark-note/actions/runs/52563056400/job/162635068642) returned `Busy` from reconnect during a replacement recording. A Linux arm64 container with Rust 1.99.1 reproduced the failure. The old code requested an inventory while a new stream was active. On macOS the list sometimes arrived first, but the command log exposed the same request. The updated test requires no list or stop command during that stream, then restarts the session and requires the deferred lookup once the recorder is quiet. With the fix, `cargo test --offline --locked -p note-sdk -p note-testing` passed 37 tests in the isolated Linux container, with one protected test excluded.
 
@@ -47,7 +49,7 @@ The checks below ran on [ff26505](https://github.com/hyperlapse122/genspark-note
 | [Android API 35 x86_64](https://github.com/hyperlapse122/genspark-note/actions/runs/52566863443/job/162648348229) | `scripts/test-android-bridge.sh` installs both APKs and runs the standalone playback and shared-host tests | The Android package check passed. AndroidJUnitRunner returned `OK (2 tests)` for `PublishedBridgeTest`. The standalone test started playback. |
 | [iOS 26.2, iPhone 16e Simulator](https://github.com/hyperlapse122/genspark-note/actions/runs/52566863156/job/162648347908) | `scripts/test-ios-bridge.sh` runs the selected shared-host test and checks its completion file | The Apple package check and 54 audio tests passed. `testSharedHostRecoveryAndTransfer` ran in 14.324 seconds with zero failures. The test converted the Ogg copy to CAF, prepared playback and checked for positive duration. |
 
-Both mobile runners used the installed SDK and a second bridge handle to the same host model. A device button started recording. The session lost the link, reconnected and stopped the recording. The model interrupted Wi-Fi after one 8,192-byte packet. Each test required a Wi-Fi event, a BLE width probe for packet 1 and then packet 9, followed by a byte-for-byte comparison with a second BLE-only import. See the [Android assertions](../../android/app/src/androidTest/kotlin/dev/h82/note/example/PublishedBridgeTest.kt) and [iOS assertions](../../apple/Example/NoteExampleTests/HostBridgeTests.swift). These are protocol-model results. The firmware and physical-radio gates remain open.
+Both mobile runners used the installed SDK and a second bridge handle to the same host model. A device button started recording. The session lost the link, reconnected and stopped the recording. The model interrupted Wi-Fi after one 8,192-byte packet. Each test required a Wi-Fi event, a BLE width probe for packet 1 and then packet 9, followed by a byte-for-byte comparison with a second BLE-only import. See the [Android assertions](../android/app/src/androidTest/kotlin/dev/h82/note/example/BridgeTest.kt) and [iOS assertions](../apple/Example/NoteExampleTests/HostBridgeTests.swift). These are protocol-model results. The firmware and physical-radio gates remain open.
 
 ## Audio reference
 
@@ -81,7 +83,7 @@ A separate macOS arm64 diagnostic used an isolated Swift package with the unchan
 
 The source guard rejected the ignored `.local` evidence directory in the development checkout. Keeping that guard unchanged, a clean export of the staged fix passed `python3 scripts/check-pack.py source`, the notice check, formatting, Clippy, all 66 ordinary macOS workspace tests and the FFmpeg checks. The checkout with Git history also passed the original 160-file comparison.
 
-Provisioning on the leased Android device failed with `run-as: unknown package: dev.h82.note.example`. The leased iOS Simulator ran the app, but local Xcode exposed only a generic destination. The successful shared-host results above come from separate CI devices. See the [iOS shared-host runner](../ios-bridge-test.md).
+Provisioning on the leased Android device failed with `run-as: unknown package: dev.h82.note.example`. The leased iOS Simulator ran the app, but local Xcode exposed only a generic destination. The successful shared-host results above come from separate CI devices. See the [iOS shared-host runner](../apple/VERIFICATION.md).
 
 ## App lifecycle and permissions
 
@@ -94,7 +96,7 @@ The following checks used disposable simulator leases and public synthetic input
 | iOS 27.3, iPhone 18 Pro | Start the embedded model, record, go Home and reopen. Stop, import over BLE, relaunch, reselect the model, play and switch owners. | The same filename advanced from 512 to 1,638 Opus packets. The app verified a 71 kB copy. After relaunch the saved item played, disappeared for another owner and reappeared for the original owner. |
 | iOS 27.3, iPhone 18 Pro | Enter public test values for the Bluetooth source, relaunch and try scanning. | With simulator signing disabled the setup incorrectly requested both keys again. Rebuilding the same sources with Xcode's local signing allowed setup and restored the Bluetooth owner on relaunch. The simulator reported an unsupported connection at scan time. It showed no Bluetooth permission prompt. |
 
-The simulator build now retains local signing and distinguishes a missing Keychain item from a storage error. The iOS tests use synthetic authorization states to exercise the Settings action and a disposable Keychain entry to check the signed test host. Refer to the [full simulator runner](../ios-bridge-test.md) for reproduction. These tests were added after the `ff26505` run above.
+The simulator build now retains local signing and distinguishes a missing Keychain item from a storage error. The iOS tests use synthetic authorization states to exercise the Settings action and a disposable Keychain entry to check the signed test host. Refer to the [full simulator runner](../apple/VERIFICATION.md) for reproduction. These tests were added after the `ff26505` run above.
 
 ## iOS follow-up on a second Mac
 
@@ -110,13 +112,13 @@ These runs used macOS 27.4 arm64, Xcode 27.3 and the iPhone 18 Pro Simulator wit
 
 ## Manufacturer firmware in Renode
 
-These runs used Linux x86_64, Renode 1.17.1 and image 1.4.6 with the SHA-256 in the [firmware guide](../firmware.md#the-image).
+These runs used Linux x86_64, Renode 1.17.1 and image 1.4.6 with the SHA-256 in the [firmware guide](firmware.md#the-image).
 
 | Procedure | Expected | Observed |
 | --- | --- | --- |
 | `cargo test -p note-firmware --test record -- --ignored` with the local files | Boot the unmodified image, record a tone, stop, and leave a valid file on the card | Passed in two runs of 70 and 86 seconds, and again in 120 seconds beside the protocol tests with the radio model in the board. The firmware wrote 8,240 bytes, which are 206 Opus packets. The CRC-32 in its index matched the file. |
 | Decode an earlier recording of the same tone with `note-audio` and FFmpeg | A 1 kHz tone | 1 kHz dominated. The components at 250, 500, 2,000 and 3,000 Hz were below 1% of it. |
-| `fsck.exfat` on the card | A consistent volume | Only the name hashes of the two files were wrong. The [firmware computes them differently](../firmware.md#the-image). |
+| `fsck.exfat` on the card | A consistent volume | Only the name hashes of the two files were wrong. The [firmware computes them differently](firmware.md#the-image). |
 | `note-firmware` with a wrong chip key | Fail | The core stopped at its first instruction and the command exited with status 1. |
 
 The runs below used the owner's SDK keys. `Session` talked to the unmodified firmware over the modeled baseband. All its timeouts used the emulator's time.
@@ -238,7 +240,7 @@ The fix waits 3 seconds for the recorder's network before it asks iOS to join, a
 ## Outstanding gates
 
 - The iOS Bluetooth dialog after a refusal and the transition to Settings were not checked on the iPhone. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
-- Only the Rust `Session` has talked to the manufacturer firmware in Renode. The Android and iOS apps have no transport to it. Wi-Fi import and a restart of the recorder are also open in [gates 3 and 4](../firmware.md#verify-execution). The power core is not executed. No firmware, ROM, key or derived data was committed.
+- Only the Rust `Session` has talked to the manufacturer firmware in Renode. The Android and iOS apps have no transport to it. Wi-Fi import and a restart of the recorder are also open in [gates 3 and 4](firmware.md#verify-execution). The power core is not executed. No firmware, ROM, key or derived data was committed.
 - Only the runs on Linux, macOS, Android and the iPhone above used a real recorder. Windows is not a first-tier platform, and no physical test is planned for it. These cases were not tested with a real recorder: a Wi-Fi import on an iPhone that starts on another Wi-Fi network, a cancel in the app while the iPhone's join dialog is open, and the change to Bluetooth on macOS after a failed Wi-Fi join.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.

@@ -1,33 +1,49 @@
 # Genspark Note
 
-Unofficial Rust SDK for the Genspark SecondBrain Note. Use Rust on Linux, Windows and macOS, Kotlin on Android, or Swift on Apple platforms. The reference recorder advertises SKU 602 and protocol 24. The protocol number does not identify the firmware version.
+Genspark Note is an unofficial SDK for the Genspark SecondBrain Note recorder, for Kotlin, Swift, and Rust. It connects over Bluetooth LE, controls recordings, streams live audio, and imports and verifies local copies over Bluetooth or the recorder's Wi-Fi network. Genspark does not endorse or support this project.
 
-**Draft migration.** The software model runs locally. The manufacturer firmware boots and records in Renode with [files that you supply](docs/firmware.md). The Rust `Session` can connect to it over a modeled Bluetooth link. The Android and iOS apps cannot. See [verification results](docs/migration/verification.md), including the runs with a real recorder, before relying on a device connection.
+## Install the SDK
 
-## Try a recorder without hardware
+Each quickstart starts from an empty project, installs a published release, and runs one small example. You do not need to clone this repository or own a recorder.
 
-The native examples can start a private model. Choose **Try simulated recorder** on Android or **Try Simulated Note** on iOS. Start a recording, simulate link loss, reconnect, stop, refresh the inventory and import the file. Play the verified copy. This route uses public test credentials and synthetic Opus packets. It never switches the computer's Wi-Fi network.
+> [!IMPORTANT]
+> No release has been published yet. Until version 0.3.0 appears on the [releases page](https://github.com/hyperlapse122/genspark-note/releases), [build the packages from source](docs/build.md).
 
-For a separate host process, run the following in a private shell with both device-key variables unset. The startup line contains a bridge credential. Keep it out of logs.
-
-```sh
-umask 077
-mkdir -p .local
-cargo run --locked -p note-emulator -- --port 0 > .local/bridge.json
-```
-
-The [model guide](docs/emulator.md) covers the in-process Rust API, HTTP control, WebSocket GATT bridge, TCP transfer, fault injection and virtual clock. Stop the process with Ctrl+C and remove the ready file. To run the manufacturer image instead of the model, follow the [firmware guide](docs/firmware.md).
-
-## Choose an SDK
-
-| Target | Start here | What to install |
+| Language | Start here | What you run |
 | --- | --- | --- |
-| Linux, Windows, macOS | [Rust desktop example](docs/desktop.md) | Rust and the platform's Bluetooth and Wi-Fi prerequisites |
-| Android 29+ | [Kotlin, Compose and JUnit](docs/android.md) | The `dev.h82.note:note-sdk:0.3.0` AAR from the local Maven repository. Use `note-testing` for app tests and `note-host-testing` for JVM tests. |
-| iOS 17+, macOS 14+ | [Swift, SwiftUI and XCTest](docs/apple.md) | Add the staged `NoteSDK` Swift package in Xcode. Use `NoteTesting` for app tests and `NoteHost` for macOS host tests. |
-| Apple microphone and existing files | [NoteAudio](docs/audio.md) | Add the source Swift package under `apple/NoteAudio`. It includes the macOS `note-audit` tool. |
+| Kotlin | [Kotlin quickstart](docs/quickstart/kotlin.md) | An Android app |
+| Swift | [Swift quickstart](docs/quickstart/swift.md) | A macOS command-line program, with steps for an iOS or macOS app |
+| Rust | [Rust quickstart](docs/quickstart/rust.md) | A command-line program |
 
-Use only the owner's authorized credentials with a physical recorder. Supply `NOTE_APP_KEY` as 16 printable ASCII characters and `NOTE_AUTH_AES_KEY_HEX` as 32 hex digits. Desktop reads the environment at runtime. Mobile examples accept keys on the device. Registration requires consent. No vendor account or cloud backend is part of the SDK.
+### Supported platforms
+
+| SDK | Platform | Architectures | Bluetooth adapter |
+| --- | --- | --- | --- |
+| Kotlin | Android 10 (API 29) or later | arm64-v8a, armeabi-v7a, x86, x86_64 | Included, with Wi-Fi imports |
+| Swift | iOS 17 or later | arm64 devices, arm64 and x86_64 simulators | Included, with Wi-Fi imports |
+| Swift | macOS 14 or later | arm64 and x86_64 | Included, without Wi-Fi imports |
+| Rust | Linux, macOS, and Windows | Built from source | Included in [`note-desktop`](docs/desktop.md), with Wi-Fi imports |
+
+The reference recorder advertises SKU 602 and protocol 24. The protocol number does not identify the firmware version. The Rust desktop SDK has run with a real recorder on Linux. The manufacturer firmware boots and records in Renode with [files that you supply](docs/firmware.md). The Android and iOS apps have run only against the software model. Read the [verification results](docs/verification-results.md) before you rely on a device connection.
+
+### Production and testing packages
+
+An app that you ship needs only the production SDK. The testing packages are optional.
+
+| Purpose | Kotlin | Swift |
+| --- | --- | --- |
+| Production SDK | `dev.h82.note:note-sdk` | `NoteSDK` |
+| Connect an app to a simulated recorder | `dev.h82.note:note-testing` | `NoteTesting` |
+| Start a simulated recorder from a test on your computer | `dev.h82.note:note-host-testing` | `NoteHost`, [built from source](apple/HostTesting) |
+| Record with the phone's microphone and read earlier files | Not included | [`NoteAudio`](docs/audio.md) and the `note-audit` tool |
+
+In Rust, `note-sdk` and `note-desktop` are the public crates.
+
+## Connect a recorder
+
+You need a physical Note and the owner's authorized credentials only to connect to a real recorder. You do not need them to install the SDK, build an app, or test against a simulated recorder.
+
+Supply `NOTE_APP_KEY` as 16 printable ASCII characters and `NOTE_AUTH_AES_KEY_HEX` as 32 hexadecimal digits. The desktop example reads them from the environment. The mobile examples accept them on the device. Ask the owner before you register an unbound recorder. The SDK uses no vendor account or cloud service.
 
 ```sh
 cargo run --locked -p note-desktop --example note -- scan
@@ -36,36 +52,22 @@ cargo run --locked -p note-desktop --example note -- list
 cargo run --locked -p note-desktop --example note -- import --file RECORDING_NAME --wifi
 ```
 
-See [session examples](docs/usage.md), [wire format](docs/PROTOCOL.md) and [file safety](docs/storage.md). Imports retain the source file. Preserve the original until the copy is verified and backed up.
+An import keeps the source file on the recorder. Preserve it until the copy is verified and backed up. Continue with the [desktop](docs/desktop.md), [Android](android/README.md#connect-over-bluetooth) or [Apple](apple/README.md#use-the-sdk) guide and the [session examples](docs/architecture.md).
 
-## Set up a checkout
+## Work on this repository
 
-Run the following from the repository root after you clone, and again when `mise.toml`, `agents.toml` or a file in `skills` changes. It needs [mise](https://mise.jdx.dev). It installs the pinned Rust, Node.js and [dotagents](https://github.com/getsentry/dotagents), copies the project skills for Claude Code and Codex, and downloads the crates. T3 Code runs the same command when it creates a worktree.
+You need these guides only to change the SDK or to run its tools.
 
-```sh
-mise trust -y && mise install -y && mise exec -- dotagents --project install && cargo fetch --locked
-```
+| Task | Guide |
+| --- | --- |
+| Set up a checkout, build the libraries and packages, and release them | [Build guide](docs/build.md) |
+| Run the example apps | [Android](android/README.md) and [Apple](apple/README.md) |
+| Run a simulated recorder | [Emulator guide](docs/emulator.md) |
+| Boot a local firmware file | [Firmware guide](docs/firmware.md) |
+| Run the tests and check hardware | [Verification](docs/verification.md) |
+| Learn how the code is organized | [Architecture](docs/architecture.md), [wire format](docs/protocol.md), and [recording files](docs/recordings.md) |
+| Contribute a change | [Contributing](CONTRIBUTING.md) |
 
-The sources of the project skills are in `skills`. Edit them there. The next install overwrites the copies in `.agents/skills`. Keep the `--project` flag, because without it dotagents changes your global skills.
+The JavaScript and TypeScript packages, Web Bluetooth, the Expo module, and the browser demo are retired. The [migration inventory](docs/migration/coverage.md) names their replacements.
 
-## Build from source
-
-Use Rust 1.99.1 with Clippy and rustfmt, Python 3.11+, jq, FFmpeg with ffprobe, and a native compiler. Linux also needs pkg-config and D-Bus development headers. On macOS use Xcode's Clang and Swift. If a different compiler shadows Apple tools, put `/usr/bin` first for Cargo and Xcode builds. Keep Python 3.11+ available for the package checks.
-
-```sh
-cargo fetch --locked
-cargo fmt --all -- --check
-cargo clippy --locked --workspace --all-targets -- -D warnings
-cargo test --locked --workspace
-bash scripts/check-audio.sh
-python3 scripts/check-migration.py
-python3 scripts/check-pack.py source
-```
-
-The default tests use synthetic inputs. The credential test needs the owner's keys and runs only in CI, on `main` and on pull requests from this repository. The [Android](docs/android.md) and [Apple](docs/apple.md) guides list the extra targets and toolchains. Run `scripts/android.sh` or `scripts/apple.sh all` on a compatible host, then `python3 scripts/check-pack.py android` or `python3 scripts/check-pack.py apple`. Both scripts generate Kotlin and Swift with the workspace's UniFFI 0.33.0 generator. Consumers of the staged packages need no Rust or binding generator.
-
-## Migrate from the JavaScript packages
-
-Node.js, TypeScript, Web Bluetooth, Expo, React Native and the browser demo are retired. The [package and test map](docs/migration/coverage.md) and [160-file inventory](docs/migration/files.tsv) identify replacements and exclusions. Read the [design decisions](docs/migration/design.md) for protocol differences and compatibility limits. The web demo's 16 MiB storage limit was a browser policy. Native imports stream to disk.
-
-[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+Code uses [Apache-2.0](LICENSE) and documentation uses [CC BY 4.0](LICENSE-DOCS). See [NOTICE](NOTICE) and [third-party software](THIRD_PARTY_NOTICES.md).

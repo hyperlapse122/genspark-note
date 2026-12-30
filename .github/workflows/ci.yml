@@ -1,62 +1,76 @@
-name: Workspace
+name: CI
 on:
-  pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v*']
+  pull_request:
+env:
+  SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
 permissions:
   contents: read
-env:
-  RUSTUP_TOOLCHAIN: 1.99.1
-  CARGO_TERM_COLOR: always
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  native:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/sccache
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libdbus-1-dev jq ffmpeg
+      - run: rustup component add rustfmt clippy
+      - run: python3 scripts/public-check.py --history
+      - run: python3 tools/coverage.py --baseline
+      - run: python3 -m unittest discover -s scripts
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: bash tools/check-audio.sh
+      - run: python3 tools/notices.py --check
+      - run: python3 tools/check-sdk.py
+  desktop:
+    # The Bluetooth and Wi-Fi adapters of note-desktop have separate code for each system.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libdbus-1-dev jq ffmpeg
-      - run: rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
-      - run: cargo fmt --all -- --check
+      - uses: ./.github/actions/sccache
+      - run: rustup component add clippy
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo build --locked -p note-desktop --example note
       - run: cargo test --locked --workspace
-      - if: runner.os == 'Linux'
-        run: |
-          python3 scripts/check-migration.py
-          python3 scripts/check-pack.py source
-          bash scripts/check-audio.sh
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            python3 -c 'import os,tomllib; assert os.environ["GITHUB_REF_NAME"] == "v"+tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"]'
-          fi
-
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: ./.github/actions/sccache
+      - name: Download from the mirror of Maven Central
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.gradle ~/.gradle/init.d/
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
-      - run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-          cargo install cargo-ndk --version 4.1.2 --locked
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          scripts/android.sh
-          python3 scripts/check-pack.py android
-
-      - name: Allow emulator acceleration on the hosted runner
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+      - name: Install the Android toolchain
+        run: |
+          sdkmanager 'ndk;29.0.14206865' 'platforms;android-36' 'build-tools;36.0.0'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+      - run: python3 tools/bindings.py host --debug
+      - run: python3 tools/bindings.py android --debug
+      - run: bash tools/check-android.sh
+      - run: python3 tools/check-sdk.py --android-packages
+      - run: cargo build --locked -p note-emulator
+      - name: Give the emulator access to KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -65,8 +79,31 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: scripts/test-android-bridge.sh
-
+          script: python3 tools/test-mobile.py android emulator-5554
+  apple:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/sccache
+      - run: brew install ffmpeg xcodegen
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios x86_64-apple-darwin
+      - run: python3 tools/bindings.py host --debug
+      - run: python3 tools/bindings.py apple --debug
+      - run: bash tools/check-apple.sh
+      - run: python3 tools/check-sdk.py --apple-packages
+      - name: Exercise the shared host through the iOS test bundle
+        run: |
+          cargo build --locked -p note-emulator
+          xcodebuild -project apple/Example/NoteExample.xcodeproj -scheme NoteExample -showdestinations > "$RUNNER_TEMP/devices"
+          phone=$(sed -nE '/Ineligible destinations/q
+            /platform:iOS Simulator,.*name:iPhone /s/.*id:([[:xdigit:]-]{36}),.*/\1/p' "$RUNNER_TEMP/devices" | sed -n '1p')
+          test -n "$phone"
+          python3 tools/test-mobile.py ios "$phone"
   credentials:
     # Pull requests from forks and Dependabot get no secrets, so they skip this job.
     if: >-
@@ -77,12 +114,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: device-credentials
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          cargo test --locked -p note-sdk --lib --no-run
+      - run: cargo test --locked -p note-sdk --lib --no-run
       - name: Verify a packet with owner-authorized keys
         env:
           NOTE_APP_KEY: ${{ secrets.NOTE_APP_KEY }}

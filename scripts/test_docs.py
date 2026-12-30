@@ -55,7 +55,9 @@ def broken_links(pages, files):
                 continue
             target, _, anchor = unquote(link).partition("#")
             parts = []
-            for part in (Path(name).parent / target if target else Path(name)).parts:
+            # GitHub resolves a leading slash from the repository root.
+            base = Path(target[1:]) if target.startswith("/") else Path(name).parent / target
+            for part in (base if target else Path(name)).parts:
                 if part == ".." and parts and parts[-1] != "..":
                     parts.pop()
                 else:
@@ -79,12 +81,12 @@ class LinkTest(unittest.TestCase):
 
     def test_reports_only_broken_links(self):
         target = "# Use `run()` & [more](b.md)\n## Same\n## Same\n```sh\n# Not a heading\n```\n"
-        good = "[a](../b.md#use-run--more) [b](../b.md#same-1) [c](#top) [d](..) [e](https://x.test/#y)\n# Top\n"
+        good = "[a](../b.md#use-run--more) [b](../b.md#same-1) [c](#top) [d](..) [e](https://x.test/#y) [f](/b.md#same)\n# Top\n"
         ignored = "`[a](gone.md)`\n```md\n[b](gone.md)\n```\n"
-        bad = "[a](gone.md) [b](../b.md#same-2) [c](../b.md#not-a-heading) [d](../../b.md)\n\n[e]: gone.md\n"
+        bad = "[a](gone.md) [b](../b.md#same-2) [c](../b.md#not-a-heading) [d](../../b.md) [f](/gone.md)\n\n[e]: gone.md\n"
         pages = {"b.md": target, "docs/good.md": good + ignored, "docs/bad.md": bad}
         self.assertEqual(broken_links(pages, pages), [f"docs/bad.md -> {link}" for link in (
-            "gone.md", "../b.md#same-2", "../b.md#not-a-heading", "../../b.md", "gone.md")])
+            "gone.md", "../b.md#same-2", "../b.md#not-a-heading", "../../b.md", "/gone.md", "gone.md")])
 
 
 class VersionTest(unittest.TestCase):

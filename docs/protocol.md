@@ -21,6 +21,6 @@ The protocol has no reliable unique identifier for an unfinished take across fil
 
 Read a fresh `session.inventory()`. Keep the name, size, recorder start and end in Unix seconds, and CRC together. Use `noteRequestId` only with complete metadata. Pass the entire entry to `download`. The SDK resolves the current file number and commits the byte position after a durable write. BLE and TCP packet numbers are independent.
 
-Verify size and CRC-32 before accepting a file. CRC-32 detects accidental corruption and provides no sender authentication. The SDK preserves the original when the expected CRC is unavailable or incorrect. Explicit deletion requires confirmation and a verified local copy. See [storage and recovery](storage.md).
+Verify size and CRC-32 before accepting a file. CRC-32 detects accidental corruption and provides no sender authentication. The SDK preserves the original when the expected CRC is unavailable or incorrect. Explicit deletion requires confirmation and a verified local copy. See [storage and recovery](recordings.md).
 
 The recorder stores raw 20 ms Opus packets. The [audio crate](../crates/note-audio) handles 40-byte mono and 80-byte stereo input, including incorrect frame size hints, and writes Ogg headers, audio pages and the end marker. Keep the source until you have verified and backed up the copy.

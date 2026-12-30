@@ -485,7 +485,7 @@ def sem(i):
 
 def main():
     if len(sys.argv) != 2:
-        sys.exit("usage: scripts/generate-pi32v2.py /path/to/pi32v2.toml")
+        sys.exit("usage: tools/generate-pi32v2.py /path/to/pi32v2.toml")
     out = pathlib.Path(__file__).resolve().parent.parent / "crates/note-firmware/renode"
     table = []
     code = []

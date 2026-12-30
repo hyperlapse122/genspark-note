@@ -140,10 +140,10 @@ These points are inferred from how the firmware uses them. No chip manual or rec
 
 ## How the emulator is built
 
-`note-firmware` joins the files in [`crates/note-firmware/renode`](../crates/note-firmware/renode) in a temporary directory and starts Renode there. `cpu.cs` is the processor, `peripherals.cs` the devices, `radio.cs` the Bluetooth baseband and `br28.repl` the board. [`central.rs`](../crates/note-firmware/src/central.rs) is the other end of the connection. It shares its ATT client, `note-gatt`, with the Linux transport of `note-desktop`. [`scripts/generate-pi32v2.py`](../scripts/generate-pi32v2.py) generates `isa-table.txt` and `isa-exec.txt` from `pi32v2.toml`:
+`note-firmware` joins the files in [`crates/note-firmware/renode`](../crates/note-firmware/renode) in a temporary directory and starts Renode there. `cpu.cs` is the processor, `peripherals.cs` the devices, `radio.cs` the Bluetooth baseband and `br28.repl` the board. [`central.rs`](../crates/note-firmware/src/central.rs) is the other end of the connection. It shares its ATT client, `note-gatt`, with the Linux transport of `note-desktop`. [`tools/generate-pi32v2.py`](../tools/generate-pi32v2.py) generates `isa-table.txt` and `isa-exec.txt` from `pi32v2.toml`:
 
 ```sh
-python3 scripts/generate-pi32v2.py /path/to/pi32v2.toml
+python3 tools/generate-pi32v2.py /path/to/pi32v2.toml
 ```
 
 The checked-in files come from `pi32v2.toml` at commit [`3608ed1`](https://github.com/jvitkauskas/pi32v2-isa/blob/3608ed19bc21324f8ecfe79cc0018d05e43d9563/isa/pi32v2.toml).
@@ -208,4 +208,4 @@ The app reads the image as raw bytes at packet offsets and does not parse or dec
 
 ## Device identity
 
-The SDK observes the advertisement for SKU `602` and protocol `24`. The FCC filing identifies a SecondBrain Note from MAINFUNC PTE. LTD as model `GSA011`, FCC ID `2BVQJ-GSA011`. The image header names SKU `602`. The filing does not link its model to that SKU. [SDK device notes](PROTOCOL.md), [FCC filing mirror](https://fccid.io/2BVQJ-GSA011)
+The SDK observes the advertisement for SKU `602` and protocol `24`. The FCC filing identifies a SecondBrain Note from MAINFUNC PTE. LTD as model `GSA011`, FCC ID `2BVQJ-GSA011`. The image header names SKU `602`. The filing does not link its model to that SKU. [SDK device notes](protocol.md), [FCC filing mirror](https://fccid.io/2BVQJ-GSA011)
