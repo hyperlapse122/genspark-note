@@ -1280,20 +1280,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "note-bridge"
-version = "0.3.0"
-dependencies = [
- "base64 0.22.1",
- "log",
- "note-emulator",
- "serde",
- "serde_json",
- "tungstenite",
- "uniffi",
- "ureq",
-]
-
-[[package]]
 name = "note-desktop"
 version = "0.3.0"
 dependencies = [
@@ -1355,14 +1341,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "note-host"
+version = "0.3.0"
+dependencies = [
+ "note-emulator",
+ "note-testing",
+ "serde_json",
+ "uniffi",
+]
+
+[[package]]
 name = "note-sdk"
 version = "0.3.0"
 dependencies = [
  "aes",
  "crc32fast",
  "note-audio",
- "note-bridge",
  "note-emulator",
+ "note-testing",
  "rand 0.8.8",
  "serde",
  "serde_json",
@@ -1376,10 +1372,14 @@ dependencies = [
 name = "note-testing"
 version = "0.3.0"
 dependencies = [
- "note-bridge",
+ "base64 0.22.1",
+ "log",
  "note-emulator",
+ "serde",
  "serde_json",
+ "tungstenite",
  "uniffi",
+ "ureq",
 ]
 
 [[package]]

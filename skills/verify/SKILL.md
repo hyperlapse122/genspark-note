@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Drives the SecondBrain Note SDK the way an app does. It starts a disposable note-emulator, runs scan, connect, record, import and delete through the public Rust Session, and keeps the transcript as evidence. Use it to prove a change in crates/note-sdk, note-bridge, note-emulator or note-audio, and to choose the right check for the desktop CLI, the mobile apps and the firmware emulator.
+description: Drives the SecondBrain Note SDK the way an app does. It starts a disposable note-emulator, runs scan, connect, record, import and delete through the public Rust Session, and keeps the transcript as evidence. Use it to prove a change in crates/note-sdk, note-testing, note-emulator or note-audio, and to choose the right check for the desktop CLI, the mobile apps and the firmware emulator.
 ---
 
 # Verify the Note SDK
@@ -78,8 +78,8 @@ It stops only the emulator that this run started, and keeps the evidence and rec
 | Surface | Check |
 | --- | --- |
 | Rust desktop CLI, `cargo run -p note-desktop --example note` | It uses real Bluetooth. `-- --help` is safe. Other commands start with Wi-Fi recovery and can switch networks. Drive a real recorder only when its owner asks. For Wi-Fi switching, use the `wifi-recovery` skill. |
-| Android app | `scripts/test-android-bridge.sh`, see [`docs/android.md`](/docs/android.md) |
-| iOS app | `scripts/test-ios-bridge.sh`, see [`docs/ios-bridge-test.md`](/docs/ios-bridge-test.md) |
+| Android app | `tools/test-mobile.py android`, see [`android/VERIFICATION.md`](/android/VERIFICATION.md) |
+| iOS app | `tools/test-mobile.py ios`, see [`apple/VERIFICATION.md`](/apple/VERIFICATION.md) |
 | Manufacturer's firmware | The protocol tests in [`docs/firmware.md`](/docs/firmware.md#verify-execution). They need private files and keys, and several minutes. |
 
 Run `/maintain-verification-skill` when commands, features or the emulator changed.

@@ -10,11 +10,10 @@ where related work lives. It does not assert that every old behavior has been
 reproduced or verified. Historical package changelogs remain in the baseline
 Git history.
 
-Run `python3 scripts/check-migration.py` to compare the inventory with the
-baseline Git tree and check that destination files exist. In a source archive
-without the baseline Git object, the checker reports that it checked structure
-and destination paths only. The checker does not prove behavioral parity.
-See [verification](verification.md) for recorded commands and outcomes.
+Run `python3 tools/coverage.py` to check the inventory and that the destination
+files exist. Add `--baseline` to compare it with the baseline Git tree.
+The checker does not prove behavioral parity.
+See [verification](../verification-results.md) for recorded commands and outcomes.
 
 ## Package and feature mapping
 
@@ -22,20 +21,20 @@ See [verification](verification.md) for recorded commands and outcomes.
 | --- | --- | --- |
 | `packages/protocol` | `crates/note-sdk` | Rust owns advertisement parsing, authentication, framing, session state and file operations. Public bindings are Kotlin and Swift. |
 | `packages/node` | `crates/note-desktop` and `crates/note-sdk` | Rust provides Linux, Windows and macOS transports and a desktop example. Actual radio and OS network behavior still require the physical-device checks. |
-| `packages/react-native` | `android/sdk`, `apple/NoteSDK`, `apple/NoteAudio` | Native transports and UniFFI replace Expo. Swift audio compatibility covers the native microphone, legacy files and audit tool. Rust owns the device protocol and transfer path. |
-| `packages/web` | `crates/note-sdk`, `android/sdk`, `apple/NoteSDK` | Browser and Web Bluetooth support end. Scan bytes come from native adapters. Native SDK transfers do not inherit the web example's 16 MiB storage cap. |
-| `apps/example-core`, `apps/example-web`, `apps/example-react-native` | `android/app`, `apple/Example` | Compose and SwiftUI provide device and model flows. Their platform-specific behavior and test results are in [Android](../android.md) and [Apple](../apple.md). |
-| `apps/emulator`, fake Note and Wi-Fi modules | `crates/note-emulator`, `crates/note-bridge`, `crates/note-testing` | Host and bridge test packages reproduce a documented model. Model assumptions and actual firmware execution are separate. |
-| `scripts/check-audio` and NoteKit fixtures | `scripts/check-audio.sh`, `crates/note-audio` | The original packet and expected-hash fixtures retain their Git blobs. Rust produces the outputs checked against those independent values. |
-| npm, pnpm, Changesets and TypeScript build configurations | `Cargo.toml`, `Cargo.lock`, `scripts/android.sh`, `scripts/apple.sh` | Node and JS packaging are retired. Kotlin and Swift are generated from a pinned UniFFI version. |
+| `packages/react-native` | `android/sdk`, `apple/Sources/NoteSDK`, `apple/Sources/NoteAudio` | Native transports and UniFFI replace Expo. Swift audio compatibility covers the native microphone, legacy files and audit tool. Rust owns the device protocol and transfer path. |
+| `packages/web` | `crates/note-sdk`, `android/sdk`, `apple/Sources/NoteSDK` | Browser and Web Bluetooth support end. Scan bytes come from native adapters. Native SDK transfers do not inherit the web example's 16 MiB storage cap. |
+| `apps/example-core`, `apps/example-web`, `apps/example-react-native` | `android/app`, `apple/Example` | Compose and SwiftUI provide device and model flows. Their platform-specific behavior and test results are in [Android](../../android/README.md) and [Apple](../../apple/README.md). |
+| `apps/emulator`, fake Note and Wi-Fi modules | `crates/note-emulator`, `crates/note-testing`, `crates/note-host` | Host and bridge test packages reproduce a documented model. Model assumptions and actual firmware execution are separate. |
+| `scripts/check-audio` and NoteKit fixtures | `tools/check-audio.sh`, `crates/note-audio` | The original packet and expected-hash fixtures retain their Git blobs. Rust produces the outputs checked against those independent values. |
+| npm, pnpm, Changesets and TypeScript build configurations | `Cargo.toml`, `Cargo.lock`, `tools/bindings.py` | Node and JS packaging are retired. Kotlin and Swift are generated from a pinned UniFFI version. |
 
 The former public JavaScript and TypeScript interfaces do not have a
 source-compatible replacement. Consumers should select the native SDK or the
 Rust desktop crate and migrate stored data and credentials deliberately. SDK
 operations are synchronous at the Rust boundary, so call them on a worker and
 use the platform's normal UI-thread dispatch. Session polling and event
-subscription are explicit. See [usage](../usage.md), [Android](../android.md)
-and [Apple](../apple.md) for API and package examples.
+subscription are explicit. See [architecture](../architecture.md), [Android](../../android/README.md)
+and [Apple](../../apple/README.md) for API and package examples.
 
 The reference device is SKU 602 with protocol 24. Protocol 24 is not a
 firmware version. The parser can recognize an advertisement without proving
@@ -50,11 +49,11 @@ be treated as evidence of real radio or firmware operation.
 The old JavaScript baseline ran 208 tests in 13 suites. The table identifies
 relevant new test locations by behavior. It is a coverage guide and does not
 claim a one-to-one port of the old assertions. Results, execution environments
-and remaining failures are recorded separately in [verification](verification.md).
+and remaining failures are recorded separately in [verification](../verification-results.md).
 
 | Baseline test suite | Cases | Related Rust or native tests |
 | --- | ---: | --- |
-| `apps/emulator/src/emulator.test.ts` | 27 | `crates/note-emulator/tests/interop.rs`, `crates/note-testing/tests/bridge.rs` |
+| `apps/emulator/src/emulator.test.ts` | 27 | `crates/note-emulator/tests/interop.rs`, `crates/note-host/tests/bridge.rs` |
 | `packages/node/src/att.test.ts` | 4 | `crates/note-gatt/src/lib.rs` |
 | `packages/node/src/session.test.ts` | 40 | `crates/note-sdk/tests/recorder.rs` |
 | `packages/node/src/storage.test.ts` | 36 | `crates/note-sdk/src/storage/tests.rs` |
@@ -72,7 +71,7 @@ The baseline Android `NoteProtocolTest.kt` covers nine cases. Rust protocol
 tests and Android consumer tests exercise the new boundary. The baseline
 NoteKit Swift suite ran 138 tests with `vendorKeysBuildAValidPacket` excluded
 because it requires externally supplied credentials. Native audio tests are in
-`apple/NoteAudio/Tests`, while session and protocol coverage moved to Rust.
+`apple/Tests/NoteAudioTests`, while session and protocol coverage moved to Rust.
 Host Kotlin and Swift consumer tests exercise installed test packages. Mobile
 instrumentation and simulator tests are distinct from host tests.
 

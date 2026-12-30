@@ -12,7 +12,7 @@ The iOS and Android SDKs previously wrote a mono Opus header on device imports e
 
 ## Apple microphone
 
-Add the `NoteAudio` Swift package from `apple/NoteAudio`. Its deployment targets are iOS 17 and macOS 14, the same as the original standalone NoteKit package. The old Expo module and its bundled NoteKit pod targeted iOS 27. The new microphone adapter is available on iOS. Encoder, file, CAF, and audit tests can run on macOS.
+Add the `NoteAudio` product of the Swift package in `apple`. Its deployment targets are iOS 17 and macOS 14, the same as the original standalone NoteKit package. The old Expo module and its bundled NoteKit pod targeted iOS 27. The new microphone adapter is available on iOS. Encoder, file, CAF, and audit tests can run on macOS.
 
 Set `NSMicrophoneUsageDescription` in the iOS app. If the app records while the screen is locked, enable its audio background mode. The adapter keeps the audio session during a user pause, rebuilds the input graph after a route change, and follows the system resume hint after an interruption. A paused recording remains paused across route changes and interruptions.
 
@@ -45,7 +45,7 @@ For phone chunks, `ChunkedOggRecorder.recover(directory:stem:overlapMs:)` reads 
 Run the read-only audit on copies of the owner directory and upload queue on macOS.
 
 ```sh
-xcrun swift run --package-path apple/NoteAudio note-audit /path/to/copied-owner /path/to/copied-UploadQueue
+xcrun swift run --package-path apple note-audit /path/to/copied-owner /path/to/copied-UploadQueue
 ```
 
 The TSV contains the duration from the filename, the duration calculated from packets and checked against the final granule, and a status. Queue removal markers take precedence over reading the audio. Invalid recordings and ambiguous queue entries report `unknown`.
@@ -54,9 +54,9 @@ The TSV contains the duration from the filename, the duration calculated from pa
 
 ```sh
 cargo test -p note-audio
-bash scripts/check-audio.sh
-xcrun swift test --package-path apple/NoteAudio
-(cd apple/NoteAudio && xcodebuild -scheme NoteAudio -destination 'generic/platform=iOS Simulator' build)
+bash tools/check-audio.sh
+xcrun swift test --package-path apple --filter NoteAudioTests
+(cd apple && xcodebuild -scheme NoteAudio -destination 'generic/platform=iOS Simulator' build)
 ```
 
 The shell check requires `jq`, `ffmpeg`, and `sha256sum` or `shasum`. It uses the unchanged `noise.opuspackets` and `expected.json` from the original NoteKit package. It compares the Rust output size and SHA-256 for the 3,201-packet recording and four fixture chunks, then counts the samples FFmpeg decodes. It also decodes a recovered recording with a deliberately torn final page. The Apple tests cover Opus encoding, PCM timing, pause and interruption handling with an injected PCM source, overlapping chunks, legacy recovery, audit, and CAF seeking.

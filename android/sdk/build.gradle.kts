@@ -4,7 +4,7 @@ plugins {
     id("maven-publish")
 }
 
-val generated = rootProject.layout.projectDirectory.dir("../target/android/sdk")
+val generated = rootProject.layout.projectDirectory.dir("../target/dist/android")
 android {
     namespace = "dev.h82.note.sdk"
     compileSdk = 36
@@ -28,15 +28,15 @@ dependencies {
 
 }
 
-val verifyNativeInputs by tasks.registering {
+val verifyBindings by tasks.registering {
     doLast {
         check(generated.dir("kotlin").asFile.walkTopDown().any { it.extension == "kt" } &&
             generated.dir("jniLibs").asFile.walkTopDown().any { it.extension == "so" }) {
-            "Build and stage the native inputs with scripts/android.sh."
+            "Generate the Android bindings with tools/bindings.py first."
         }
     }
 }
-tasks.named("preBuild") { dependsOn(verifyNativeInputs) }
+tasks.named("preBuild") { dependsOn(verifyBindings) }
 
 afterEvaluate {
     publishing {

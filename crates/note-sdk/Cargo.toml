@@ -22,5 +22,5 @@ uniffi.workspace = true
 tempfile = "3"
 
 [dev-dependencies]
-note-bridge = { path = "../note-bridge" }
+note-testing = { path = "../note-testing" }
 note-emulator = { path = "../note-emulator" }

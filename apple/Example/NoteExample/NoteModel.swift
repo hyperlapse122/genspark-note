@@ -2,7 +2,7 @@ import AVFoundation
 import CoreBluetooth
 import Foundation
 import NoteAudio
-import NoteBridge
+import NoteTesting
 import NoteSDK
 import Observation
 import UIKit

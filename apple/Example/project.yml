@@ -4,12 +4,8 @@ options:
     iOS: "17.0"
   developmentLanguage: en
 packages:
-  NoteSDK:
-    path: ../../target/apple/NoteSDK
-  NoteBridge:
-    path: ../../target/apple/NoteBridge
-  NoteAudio:
-    path: ../NoteAudio
+  Note:
+    path: ..
 targets:
   NoteExample:
     type: application
@@ -18,9 +14,12 @@ targets:
       - path: NoteExample
         excludes: [Info.plist, NoteExample.entitlements]
     dependencies:
-      - package: NoteSDK
-      - package: NoteBridge
-      - package: NoteAudio
+      - package: Note
+        product: NoteSDK
+      - package: Note
+        product: NoteTesting
+      - package: Note
+        product: NoteAudio
     settings:
       base:
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
@@ -44,8 +43,10 @@ targets:
     sources: [NoteExampleTests]
     dependencies:
       - target: NoteExample
-      - package: NoteSDK
-      - package: NoteBridge
+      - package: Note
+        product: NoteSDK
+      - package: Note
+        product: NoteTesting
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.h82.note.example.tests

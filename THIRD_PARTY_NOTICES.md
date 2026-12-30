@@ -1,14 +1,14 @@
 # Third-party notices
 
-The project license is in [LICENSE](LICENSE). This inventory covers the
+The project licenses are in [LICENSE](LICENSE) and [LICENSE-DOCS](LICENSE-DOCS). This inventory covers the
 dependencies in `Cargo.lock`, across all targets and including development and
 build dependencies, and the runtime dependencies of the Android and JVM
 library publications. Each dependency retains its upstream license and
 copyright notices. The pinned source links provide the license texts and
 copyright notices shipped by each dependency.
 
-Refresh after a dependency change with `python3 scripts/notices.py > THIRD_PARTY_NOTICES.md`.
-Run `python3 scripts/notices.py --check` to compare the complete generated document.
+Refresh after a dependency change with `python3 tools/notices.py > THIRD_PARTY_NOTICES.md`.
+Run `python3 tools/notices.py --check` to compare the complete generated document.
 The generator uses Cargo's registry cache and may fetch packages from crates.io.
 
 <!-- Cargo dependency inventory SHA-256 6bdb8c0c27ce9ac0c38c640e6a8760f83fce8abf2126807634f567580ef5b1f8 -->

@@ -1,10 +1,9 @@
 plugins {
-    id("com.android.application") version "8.13.2"
-    id("org.jetbrains.kotlin.android") version "2.2.20"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val noteVersion = providers.gradleProperty("noteVersion").getOrElse("0.3.0")
 android {
     namespace = "dev.h82.note.example"
     compileSdk = 36
@@ -14,8 +13,8 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 1
-        versionName = noteVersion
-        providers.gradleProperty("noteAbis").orNull?.split(',')?.let { ndk.abiFilters.addAll(it) }
+        versionName = rootProject.extra["noteVersion"] as String
+        providers.gradleProperty("noteAbi").orNull?.let { ndk.abiFilters.add(it) }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -27,8 +26,8 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation("dev.h82.note:note-sdk:$noteVersion")
-    implementation("dev.h82.note:note-bridge:$noteVersion")
+    implementation(project(":sdk"))
+    implementation(project(":testing"))
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.material3:material3")

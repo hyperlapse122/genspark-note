@@ -735,7 +735,7 @@ name = "note-audio"
 version = "0.3.0"
 
 [[package]]
-name = "note-bridge"
+name = "note-testing"
 version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
@@ -752,7 +752,7 @@ dependencies = [
 name = "note-drive"
 version = "0.0.0"
 dependencies = [
- "note-bridge",
+ "note-testing",
  "note-sdk",
  "serde_json",
 ]

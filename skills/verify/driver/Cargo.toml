@@ -8,6 +8,6 @@ edition = "2021"
 publish = false
 
 [dependencies]
-note-bridge = { path = "../../../crates/note-bridge" }
+note-testing = { path = "../../../crates/note-testing" }
 note-sdk = { path = "../../../crates/note-sdk" }
 serde_json = "1"

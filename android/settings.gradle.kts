@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "note-android-artifacts"
-include(":sdk", ":bridge", ":host-testing")
+rootProject.name = "Note"
+include(":sdk", ":testing", ":host-testing", ":app")

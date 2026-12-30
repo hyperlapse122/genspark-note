@@ -4,14 +4,22 @@ plugins {
     `java-library`
 }
 
-val staged = rootProject.layout.projectDirectory.dir("../target/android")
+val generated = rootProject.layout.projectDirectory.dir("../target/dist/host")
+val os = System.getProperty("os.name").lowercase()
+val platform = if (os.startsWith("mac")) "darwin" else "linux"
+val architecture = when (val machine = System.getProperty("os.arch")) {
+    "arm64", "aarch64" -> "aarch64"
+    "amd64", "x86_64" -> "x86-64"
+    else -> machine
+}
+val nativeLibraries = listOf("sdk", "testing", "host").map {
+    generated.file("libnote_$it." + if (platform == "darwin") "dylib" else "so").asFile
+}
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     sourceSets["main"].kotlin.srcDirs(
-        staged.dir("sdk/kotlin"),
-        staged.dir("bridge/kotlin"),
-        staged.dir("host/kotlin"),
-        rootProject.layout.projectDirectory.dir("bridge/src/main/kotlin"),
+        generated.dir("kotlin"),
+        rootProject.layout.projectDirectory.dir("testing/src/main/kotlin"),
     )
 }
 java {
@@ -23,17 +31,15 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.18.1")
 }
 
-val verifyNativeInputs by tasks.registering {
+val verifyBindings by tasks.registering {
     doLast {
-        check(staged.dir("host/resources").asFile.walkTopDown().count {
-            it.extension in setOf("dylib", "so", "dll")
-        } == 3) { "Build and stage the JVM native libraries with scripts/android.sh." }
+        check(nativeLibraries.all { it.isFile }) { "Generate the host bindings with tools/bindings.py first." }
     }
 }
-tasks.named("compileKotlin") { dependsOn(verifyNativeInputs) }
+tasks.named("compileKotlin") { dependsOn(verifyBindings) }
 tasks.processResources {
-    dependsOn(verifyNativeInputs)
-    from(staged.dir("host/resources"))
+    dependsOn(verifyBindings)
+    from(nativeLibraries) { into("$platform-$architecture") }
 }
 
 publishing {

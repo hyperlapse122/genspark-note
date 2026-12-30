@@ -1,6 +1,6 @@
 import CoreBluetooth
 import Foundation
-import NoteBridge
+import NoteTesting
 import NoteSDK
 import Security
 import XCTest

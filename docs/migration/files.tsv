@@ -1,8 +1,8 @@
 baseline_path	mode	git_blob	disposition	destination	reason
 .changeset/config.json	100644	f43c0dd0b028b38707d47a52db2ca288e5bd2731	excluded	-	Node package versioning is retired
-.github/workflows/apple.yml	100644	be5c72a96895d9fc008b5fcd7828fe463a40d577	rewritten	.github/workflows/apple.yml	Build Apple SDK and packages
+.github/workflows/apple.yml	100644	be5c72a96895d9fc008b5fcd7828fe463a40d577	rewritten	.github/workflows/ci.yml	Build Apple SDK and packages
 .github/workflows/mirror.yml	100644	f24b8a8c2cc83845b8cee0990eead4f8e43b3f17	consolidated	.github/workflows/mirror.yml	Keep main mirror fast-forward and commit checks
-.github/workflows/package.yml	100644	6ca1cbd206a3a64c64c74585b6e664341dac56a3	rewritten	.github/workflows/package.yml	Replace Node packaging checks with Rust and native package checks
+.github/workflows/package.yml	100644	6ca1cbd206a3a64c64c74585b6e664341dac56a3	rewritten	.github/workflows/ci.yml	Replace Node packaging checks with Rust and native package checks
 .gitignore	100644	6a60bf0226fd5e8f2cc63e5cd1242fe51f6843fd	rewritten	.gitignore	Ignore Rust and platform build products and local recordings
 .node-version	100644	229b3ce85a631ccd5991b25f75f414171ccc7942	excluded	-	Node runtime is retired
 .oxlintrc.json	100644	8f00e9d4c664ed7edb27bcf3ade4462dcaa5a1ae	excluded	-	JavaScript lint configuration is retired
@@ -15,7 +15,7 @@ apps/emulator/package.json	100644	b88e3bc282d1c4e73c24e71efbfd47cb545bad1a	rewri
 apps/emulator/src/access-point.ts	100644	9e75d02aed434643ce01df72d1ebcdf490d010f8	rewritten	crates/note-emulator/src/wifi.rs	Rust model or bridge replaces the Node emulator component
 apps/emulator/src/bridge.ts	100644	dc6f20ab4649f74e150ae50db76c76603b7eda85	rewritten	crates/note-emulator/src/bridge.rs	Rust model or bridge replaces the Node emulator component
 apps/emulator/src/cli.ts	100644	41fa6de2715f196a58a1db2cbef5344ada63945d	rewritten	crates/note-emulator/src/main.rs	Rust model or bridge replaces the Node emulator component
-apps/emulator/src/client.ts	100644	7113a1dbb479eba9a56828f1fe343859394a65f7	rewritten	crates/note-bridge/src/lib.rs	Rust model or bridge replaces the Node emulator component
+apps/emulator/src/client.ts	100644	7113a1dbb479eba9a56828f1fe343859394a65f7	rewritten	crates/note-testing/src/lib.rs	Rust model or bridge replaces the Node emulator component
 apps/emulator/src/emulator.test.ts	100644	9a10bda5c991dd0057e6fc051a9a2e2c563fb9b7	rewritten	crates/note-emulator/tests/interop.rs	Rust model or bridge replaces the Node emulator component
 apps/emulator/src/index.ts	100644	755c49b6432b791f100e316d3781b3e277d40af9	rewritten	crates/note-emulator/src/lib.rs	Rust model or bridge replaces the Node emulator component
 apps/emulator/src/messages.ts	100644	85a3993384d7611ba5c29f3797208e5e75f0b87b	rewritten	crates/note-emulator/src/model.rs	Rust model or bridge replaces the Node emulator component
@@ -36,7 +36,7 @@ apps/example-web/package.json	100644	f5fa9ff4a023cbce00856536816f1550d79285e4	co
 apps/example-web/src/main.ts	100644	0d5f4ea09afecc470f5f736e28504f9da9bc2be7	rewritten	android/app/src/main/kotlin/dev/h82/note/example/MainActivity.kt;apple/Example/NoteExample/NoteExampleApp.swift	Native apps replace the JavaScript example entrypoint
 apps/example-web/src/style.css	100644	1b7461d20cae9b6d8497d4c0122f6245075f164d	consolidated	android/app/src/main/AndroidManifest.xml;apple/Example/project.yml	Native app configuration and platform UI replace the browser or Expo shell
 apps/example-web/tsconfig.json	100644	564a5990051fdb8cee49fbbaf99734c1a23cf60a	excluded	-	TypeScript build configuration is retired
-docs/PROTOCOL.md	100644	e0b0e558fb75689196baa35b59c29477785a48fa	rewritten	docs/PROTOCOL.md	Retain protocol observations and update implementation links
+docs/PROTOCOL.md	100644	e0b0e558fb75689196baa35b59c29477785a48fa	rewritten	docs/protocol.md	Retain protocol observations and update implementation links
 mise.toml	100644	d930f9629681f84cf3f69152258d002aeb1f8eac	rewritten	mise.toml	Pin the Rust toolchain
 package.json	100644	dada3ccc7c031ebfb22492bb8100e7da867249f5	rewritten	Cargo.toml	Replace Node workspace manifest with Cargo workspace
 packages/node/CHANGELOG.md	100644	042f0b45da0f017d7719e2a895ce017608d29273	excluded	-	Historical package changelog remains available in the baseline Git commit
@@ -69,7 +69,7 @@ packages/node/tsconfig.build.json	100644	b761f0a4f7d72784f7758589791071785fef25b
 packages/node/tsconfig.json	100644	a0b43515f4a0fd3d6084d93bb5487b7ed66fbb94	excluded	-	TypeScript build configuration is retired
 packages/protocol/CHANGELOG.md	100644	7f5c45c3ef01fd38f7a62f27320b9850bbf6364f	excluded	-	Historical package changelog remains available in the baseline Git commit
 packages/protocol/LICENSE	100644	c8649872cdd90c42f807ce57036e32c5ccdc438a	consolidated	LICENSE	Duplicate package license is covered by the repository license
-packages/protocol/README.md	100644	3a795bc20309ce230069ae7ed0014b53b7de92d0	consolidated	docs/PROTOCOL.md;docs/usage.md	Document protocol and shared session API
+packages/protocol/README.md	100644	3a795bc20309ce230069ae7ed0014b53b7de92d0	consolidated	docs/protocol.md;docs/architecture.md	Document protocol and shared session API
 packages/protocol/package.json	100644	4e750cd7f4fbba47cc3d5540f56ea08fb083c03b	consolidated	crates/note-sdk/Cargo.toml	Shared Rust SDK owns protocol and session
 packages/protocol/src/contract.ts	100644	bde76a9ce7ee016fc27b553babfc8ff5279f5529	rewritten	crates/note-sdk/src/lib.rs	Shared Rust protocol, session, storage, audio, or model replaces the TypeScript module
 packages/protocol/src/device.ts	100644	465de51e834c27e049873bafc0a84bb6f46837aa	rewritten	crates/note-sdk/src/lib.rs	Shared Rust protocol, session, storage, audio, or model replaces the TypeScript module
@@ -86,7 +86,7 @@ packages/protocol/tsconfig.build.json	100644	b761f0a4f7d72784f7758589791071785fe
 packages/protocol/tsconfig.json	100644	a0b43515f4a0fd3d6084d93bb5487b7ed66fbb94	excluded	-	TypeScript build configuration is retired
 packages/react-native/CHANGELOG.md	100644	bb95566b460048018caba7bf66469f2a69a28ced	excluded	-	Historical package changelog remains available in the baseline Git commit
 packages/react-native/LICENSE	100644	c8649872cdd90c42f807ce57036e32c5ccdc438a	consolidated	LICENSE	Duplicate package license is covered by the repository license
-packages/react-native/README.md	100644	467f81fd6a6ab36a89a6c3e6dcf6d66ed2ae940d	consolidated	docs/android.md;docs/apple.md	Document native SDK migration and examples
+packages/react-native/README.md	100644	467f81fd6a6ab36a89a6c3e6dcf6d66ed2ae940d	consolidated	android/README.md;apple/README.md	Document native SDK migration and examples
 packages/react-native/android/build.gradle	100644	49afa791cec6fdaa035174435cf6a2ac052728c8	rewritten	android/sdk/build.gradle.kts	Native Android transport and Rust shared logic replace the Expo Android module
 packages/react-native/android/src/main/AndroidManifest.xml	100644	abc521717f3358451439e9955b10f7d1c93f7b44	rewritten	android/sdk/src/main/AndroidManifest.xml	Native Android transport and Rust shared logic replace the Expo Android module
 packages/react-native/android/src/main/java/expo/modules/devicenote/DeviceNoteModule.kt	100644	579cd59b065086a0b05d541d0661436608b4b271	rewritten	android/sdk/src/main/kotlin/dev/h82/note/android/AndroidTransport.kt	Native Android transport and Rust shared logic replace the Expo Android module
@@ -96,43 +96,43 @@ packages/react-native/android/src/main/java/expo/modules/devicenote/NoteProtocol
 packages/react-native/android/src/main/java/expo/modules/devicenote/NoteWifi.kt	100644	f968c4cee5a500153bc34ea12be651c6ccde18b9	rewritten	android/sdk/src/main/kotlin/dev/h82/note/android/NoteWifi.kt	Native Android transport and Rust shared logic replace the Expo Android module
 packages/react-native/android/src/test/java/expo/modules/devicenote/NoteProtocolTest.kt	100644	28103bfce3f38f979a025f8a40a9f0e3b52064ab	rewritten	crates/note-sdk/src/protocol.rs	Native Android transport and Rust shared logic replace the Expo Android module
 packages/react-native/expo-module.config.json	100644	521bd9327846ca667eea56af77acb4c6bb51e445	excluded	-	Expo module registration is retired
-packages/react-native/ios/CoreBluetoothTransport.swift	100644	bed0537840f7e40622bd5e0710626f016a3bed55	rewritten	apple/NoteSDK/Sources/NoteSDK/CoreBluetoothTransport.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
-packages/react-native/ios/DeviceNote.podspec	100644	7a0f7f0bff7aaaaf2f90f4d3c9c81d4dea6ca1ab	rewritten	apple/NoteSDK/Package.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
-packages/react-native/ios/DeviceNoteModule.swift	100644	d611562493d118988f6a7f2ca9d1a86c6874e6f6	rewritten	apple/NoteSDK/Package.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
-packages/react-native/ios/NoteCentral.swift	100644	c94a326562bf760a6ea2c8e9a1cbe16eaa27ef18	rewritten	apple/NoteSDK/Sources/NoteSDK/CoreBluetoothTransport.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
-packages/react-native/ios/NoteKit.podspec	100644	656af45eca92df308e1ee7633939f2b27081c30f	rewritten	apple/NoteAudio/Package.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
+packages/react-native/ios/CoreBluetoothTransport.swift	100644	bed0537840f7e40622bd5e0710626f016a3bed55	rewritten	apple/Sources/NoteSDK/CoreBluetoothTransport.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
+packages/react-native/ios/DeviceNote.podspec	100644	7a0f7f0bff7aaaaf2f90f4d3c9c81d4dea6ca1ab	rewritten	apple/Package.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
+packages/react-native/ios/DeviceNoteModule.swift	100644	d611562493d118988f6a7f2ca9d1a86c6874e6f6	rewritten	apple/Package.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
+packages/react-native/ios/NoteCentral.swift	100644	c94a326562bf760a6ea2c8e9a1cbe16eaa27ef18	rewritten	apple/Sources/NoteSDK/CoreBluetoothTransport.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
+packages/react-native/ios/NoteKit.podspec	100644	656af45eca92df308e1ee7633939f2b27081c30f	rewritten	apple/Package.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
 packages/react-native/ios/NoteKit/Fixtures/expected.json	100644	7895a1ce12d3a15687e58b3c2e12f5c2b3e9544f	moved	crates/note-audio/fixtures/expected.json	Preserve independent reference fixture bytes
 packages/react-native/ios/NoteKit/Fixtures/noise.opuspackets	100644	78ed583e6c977cf2e782e3caa370457d3917a4c7	moved	crates/note-audio/fixtures/noise.opuspackets	Preserve independent reference fixture bytes
-packages/react-native/ios/NoteKit/Package.swift	100644	20080b110fa9bd8631df3f1ed7d05c244ed0cd67	rewritten	apple/NoteAudio/Package.swift;apple/NoteSDK/Package.swift	Separate native audio support from UniFFI SDK packaging
+packages/react-native/ios/NoteKit/Package.swift	100644	20080b110fa9bd8631df3f1ed7d05c244ed0cd67	rewritten	apple/Package.swift	Separate native audio support from UniFFI SDK packaging
 packages/react-native/ios/NoteKit/Sources/NoteKit/AdParser.swift	100644	787da261aeecffd26133923d2c07d2b09224bc02	rewritten	crates/note-sdk/src/lib.rs	Shared Rust SDK owns the former native protocol or session logic
 packages/react-native/ios/NoteKit/Sources/NoteKit/AppKeyAuth.swift	100644	a8952d06e45a3922d7a32fd93567a16f7f6d8b8c	rewritten	crates/note-sdk/src/protocol.rs	Shared Rust SDK owns the former native protocol or session logic
-packages/react-native/ios/NoteKit/Sources/NoteKit/ChunkedOggRecorder.swift	100644	b6bb64a42f9e6197b9508e1fa32e289e3dbbef1d	moved	apple/NoteAudio/Sources/NoteAudio/ChunkedOggRecorder.swift	Keep the Apple audio or recording compatibility implementation
+packages/react-native/ios/NoteKit/Sources/NoteKit/ChunkedOggRecorder.swift	100644	b6bb64a42f9e6197b9508e1fa32e289e3dbbef1d	moved	apple/Sources/NoteAudio/ChunkedOggRecorder.swift	Keep the Apple audio or recording compatibility implementation
 packages/react-native/ios/NoteKit/Sources/NoteKit/Framing.swift	100644	601e78274901e383f6cd9cfcd0ac68c0144ec22f	rewritten	crates/note-sdk/src/protocol.rs	Shared Rust SDK owns the former native protocol or session logic
-packages/react-native/ios/NoteKit/Sources/NoteKit/LegacyNoteAudit.swift	100644	66065e42eeadf005f05ad3b4b6f010317cd2067a	moved	apple/NoteAudio/Sources/NoteAudio/LegacyNoteAudit.swift	Keep the Apple audio or recording compatibility implementation
-packages/react-native/ios/NoteKit/Sources/NoteKit/Localizable.xcstrings	100644	9dee455b299c47317b59a702bf5c4a245a5a45bb	moved	apple/NoteAudio/Sources/NoteAudio/Localizable.xcstrings	Keep the Apple audio or recording compatibility implementation
-packages/react-native/ios/NoteKit/Sources/NoteKit/NoteRecordingFiles.swift	100644	cc7599beb7270da2ac8db43a252dce5f1e622eb0	rewritten	apple/NoteAudio/Sources/NoteAudio/NoteRecordingFiles.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Sources/NoteKit/LegacyNoteAudit.swift	100644	66065e42eeadf005f05ad3b4b6f010317cd2067a	moved	apple/Sources/NoteAudio/LegacyNoteAudit.swift	Keep the Apple audio or recording compatibility implementation
+packages/react-native/ios/NoteKit/Sources/NoteKit/Localizable.xcstrings	100644	9dee455b299c47317b59a702bf5c4a245a5a45bb	moved	apple/Sources/NoteAudio/Localizable.xcstrings	Keep the Apple audio or recording compatibility implementation
+packages/react-native/ios/NoteKit/Sources/NoteKit/NoteRecordingFiles.swift	100644	cc7599beb7270da2ac8db43a252dce5f1e622eb0	rewritten	apple/Sources/NoteAudio/NoteRecordingFiles.swift	Port and adapt the Apple audio compatibility implementation or test
 packages/react-native/ios/NoteKit/Sources/NoteKit/NoteSession.swift	100644	ddb41a821f4742e421b10416ab4f263c7092b96a	rewritten	crates/note-sdk/src/session.rs	Shared Rust SDK owns the former native protocol or session logic
-packages/react-native/ios/NoteKit/Sources/NoteKit/OggOpusFile.swift	100644	008b9e912821bf4096c96de35031f1169fa1c494	rewritten	apple/NoteAudio/Sources/NoteAudio/OggOpusFile.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Sources/NoteKit/OggOpusMuxer.swift	100644	7f616fd4d1dcf1b3f84ef388d058334d853e5f49	moved	apple/NoteAudio/Sources/NoteAudio/OggOpusMuxer.swift	Keep the Apple audio or recording compatibility implementation
-packages/react-native/ios/NoteKit/Sources/NoteKit/OggOpusRemux.swift	100644	ecacbee504cdc823a0a4f5c75ce1ce16a3b5c392	rewritten	apple/NoteAudio/Sources/NoteAudio/OggOpusRemux.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Sources/NoteKit/OpusPacketEncoder.swift	100644	2eeb239d6426eb2fe3bf0b38190ef624bfafdbbd	moved	apple/NoteAudio/Sources/NoteAudio/OpusPacketEncoder.swift	Keep the Apple audio or recording compatibility implementation
-packages/react-native/ios/NoteKit/Sources/NoteKit/PhoneRecorder.swift	100644	1707d5179493e27e2be69c7467e3c34a39626b55	rewritten	apple/NoteAudio/Sources/NoteAudio/PhoneRecorder.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Sources/NoteKit/PhoneRecorderMessage.swift	100644	255cd43d98351239536efebe86ab019c0f005a8d	rewritten	apple/NoteAudio/Sources/NoteAudio/PhoneRecorderMessage.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Sources/NoteKit/OggOpusFile.swift	100644	008b9e912821bf4096c96de35031f1169fa1c494	rewritten	apple/Sources/NoteAudio/OggOpusFile.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Sources/NoteKit/OggOpusMuxer.swift	100644	7f616fd4d1dcf1b3f84ef388d058334d853e5f49	moved	apple/Sources/NoteAudio/OggOpusMuxer.swift	Keep the Apple audio or recording compatibility implementation
+packages/react-native/ios/NoteKit/Sources/NoteKit/OggOpusRemux.swift	100644	ecacbee504cdc823a0a4f5c75ce1ce16a3b5c392	rewritten	apple/Sources/NoteAudio/OggOpusRemux.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Sources/NoteKit/OpusPacketEncoder.swift	100644	2eeb239d6426eb2fe3bf0b38190ef624bfafdbbd	moved	apple/Sources/NoteAudio/OpusPacketEncoder.swift	Keep the Apple audio or recording compatibility implementation
+packages/react-native/ios/NoteKit/Sources/NoteKit/PhoneRecorder.swift	100644	1707d5179493e27e2be69c7467e3c34a39626b55	rewritten	apple/Sources/NoteAudio/PhoneRecorder.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Sources/NoteKit/PhoneRecorderMessage.swift	100644	255cd43d98351239536efebe86ab019c0f005a8d	rewritten	apple/Sources/NoteAudio/PhoneRecorderMessage.swift	Port and adapt the Apple audio compatibility implementation or test
 packages/react-native/ios/NoteKit/Sources/NoteKit/Recording.swift	100644	4957d256b07ba0e581898076cc0720b889bf6f6f	rewritten	crates/note-sdk/src/lib.rs	Shared Rust SDK owns the former native protocol or session logic
 packages/react-native/ios/NoteKit/Sources/NoteKit/Streaming.swift	100644	cb8a916cf9f97df5f9e65d04765660731d815741	rewritten	crates/note-sdk/src/session.rs	Shared Rust SDK owns the former native protocol or session logic
-packages/react-native/ios/NoteKit/Sources/note-audit/main.swift	100644	c5bb473084bc5e68d1f64b301d6ad720d66887a9	rewritten	apple/NoteAudio/Sources/note-audit/main.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Tests/NoteKitTests/FfmpegInteropTests.swift	100644	19626ec85026eed4bba9a88cacce6e65a2a4866d	rewritten	apple/NoteAudio/Tests/NoteAudioTests/FfmpegInteropTests.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Tests/NoteKitTests/NoteRecordingFilesTests.swift	100644	74252923aaf627fc06c1d0af14a0cabd329f596f	rewritten	apple/NoteAudio/Tests/NoteAudioTests/NoteRecordingFilesTests.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Sources/note-audit/main.swift	100644	c5bb473084bc5e68d1f64b301d6ad720d66887a9	rewritten	apple/Sources/note-audit/main.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Tests/NoteKitTests/FfmpegInteropTests.swift	100644	19626ec85026eed4bba9a88cacce6e65a2a4866d	rewritten	apple/Tests/NoteAudioTests/FfmpegInteropTests.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Tests/NoteKitTests/NoteRecordingFilesTests.swift	100644	74252923aaf627fc06c1d0af14a0cabd329f596f	rewritten	apple/Tests/NoteAudioTests/NoteRecordingFilesTests.swift	Port and adapt the Apple audio compatibility implementation or test
 packages/react-native/ios/NoteKit/Tests/NoteKitTests/NoteSessionTests.swift	100644	236985c845a05b11fedab623aaee677b8020d8d6	rewritten	crates/note-sdk/tests/recorder.rs	Exercise shared session or framing behavior in Rust tests
-packages/react-native/ios/NoteKit/Tests/NoteKitTests/OggOpusRemuxTests.swift	100644	a5f7e4108608656e10d2de2e1aa0988b86cc1fc1	rewritten	apple/NoteAudio/Tests/NoteAudioTests/OggOpusRemuxTests.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Tests/NoteKitTests/OggOpusTests.swift	100644	dd60e86407c0d36e93feeae221f8026396fb7409	rewritten	apple/NoteAudio/Tests/NoteAudioTests/OggOpusTests.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Tests/NoteKitTests/PhoneAudioListenerTests.swift	100644	8048cc13b4d506295830186b3f2684ce85ede255	rewritten	apple/NoteAudio/Tests/NoteAudioTests/PhoneAudioListenerTests.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKit/Tests/NoteKitTests/PhoneRecorderTests.swift	100644	edb5716bf0ebb7f999cf948efdfdcf9cd99b96b7	rewritten	apple/NoteAudio/Tests/NoteAudioTests/PhoneRecorderTests.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Tests/NoteKitTests/OggOpusRemuxTests.swift	100644	a5f7e4108608656e10d2de2e1aa0988b86cc1fc1	rewritten	apple/Tests/NoteAudioTests/OggOpusRemuxTests.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Tests/NoteKitTests/OggOpusTests.swift	100644	dd60e86407c0d36e93feeae221f8026396fb7409	rewritten	apple/Tests/NoteAudioTests/OggOpusTests.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Tests/NoteKitTests/PhoneAudioListenerTests.swift	100644	8048cc13b4d506295830186b3f2684ce85ede255	rewritten	apple/Tests/NoteAudioTests/PhoneAudioListenerTests.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKit/Tests/NoteKitTests/PhoneRecorderTests.swift	100644	edb5716bf0ebb7f999cf948efdfdcf9cd99b96b7	rewritten	apple/Tests/NoteAudioTests/PhoneRecorderTests.swift	Port and adapt the Apple audio compatibility implementation or test
 packages/react-native/ios/NoteKit/Tests/NoteKitTests/ProtocolTests.swift	100644	7b048446d174140a81a7e4732b1d5fe17f9a85aa	rewritten	crates/note-sdk/src/protocol.rs	Exercise shared session or framing behavior in Rust tests
-packages/react-native/ios/NoteKit/Tests/NoteKitTests/Support.swift	100644	e86a333538d44de87d557a9004e41bdc21f22e74	rewritten	apple/NoteAudio/Tests/NoteAudioTests/Support.swift	Port and adapt the Apple audio compatibility implementation or test
-packages/react-native/ios/NoteKitResources.swift	100644	350ba2d1add8f10bf93d47ded744267071b58c88	rewritten	apple/NoteAudio/Sources/NoteAudio/Localizable.xcstrings	Swift package and native adapters replace the Expo and CocoaPods wrapper
-packages/react-native/ios/NoteWifi.swift	100644	13da15eaa520214e7d0401fb5fc3c41f182a0b2a	rewritten	apple/NoteSDK/Sources/NoteSDK/NoteHotspot.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
-packages/react-native/package.json	100644	753d741c5be520f98ac2646b5831ecc1c616f431	consolidated	android/sdk/build.gradle.kts;apple/NoteSDK/Package.swift	Native packages replace Expo module
+packages/react-native/ios/NoteKit/Tests/NoteKitTests/Support.swift	100644	e86a333538d44de87d557a9004e41bdc21f22e74	rewritten	apple/Tests/NoteAudioTests/Support.swift	Port and adapt the Apple audio compatibility implementation or test
+packages/react-native/ios/NoteKitResources.swift	100644	350ba2d1add8f10bf93d47ded744267071b58c88	rewritten	apple/Sources/NoteAudio/Localizable.xcstrings	Swift package and native adapters replace the Expo and CocoaPods wrapper
+packages/react-native/ios/NoteWifi.swift	100644	13da15eaa520214e7d0401fb5fc3c41f182a0b2a	rewritten	apple/Sources/NoteSDK/NoteHotspot.swift	Swift package and native adapters replace the Expo and CocoaPods wrapper
+packages/react-native/package.json	100644	753d741c5be520f98ac2646b5831ecc1c616f431	consolidated	android/sdk/build.gradle.kts;apple/Package.swift	Native packages replace Expo module
 packages/react-native/src/device.ts	100644	dfa4d1e60b5a49204d44b8936865fded8e1b8adf	consolidated	crates/note-sdk/src/lib.rs	Move shared behavior into Rust and retire the JavaScript mobile API
 packages/react-native/src/fake-note.ts	100644	b286d0e0d449acee5f71cf54003a4334f939abe5	consolidated	crates/note-emulator/src/model.rs	Move shared behavior into Rust and retire the JavaScript mobile API
 packages/react-native/src/fake-wifi.ts	100644	5d5342cbca588d0edd988ebad2a8a68e87b2c9cd	consolidated	crates/note-emulator/src/wifi.rs	Move shared behavior into Rust and retire the JavaScript mobile API
@@ -149,13 +149,13 @@ packages/web/LICENSE	100644	c8649872cdd90c42f807ce57036e32c5ccdc438a	consolidate
 packages/web/README.md	100644	f371e57d3613ec076539a1b1ca704ef456c15f6e	rewritten	docs/migration/coverage.md	Document retired browser package and native replacements
 packages/web/package.json	100644	eb4e2e6708063222931bc21efa8894ab520af3a8	excluded	-	Browser SDK package is retired
 packages/web/src/index.test.ts	100644	f6c6ee24da2697a0ce8901f04b884a399fd28d48	rewritten	crates/note-sdk/tests/recorder.rs	Exercise shared behavior through native SDK sessions
-packages/web/src/index.ts	100644	15216f90ecf1b815dac54f42efb370a60713f7fa	consolidated	crates/note-sdk/src/lib.rs;android/sdk/src/main/kotlin/dev/h82/note/android/AndroidTransport.kt;apple/NoteSDK/Sources/NoteSDK/CoreBluetoothTransport.swift	Native scanning and shared Rust session replace the browser API
+packages/web/src/index.ts	100644	15216f90ecf1b815dac54f42efb370a60713f7fa	consolidated	crates/note-sdk/src/lib.rs;android/sdk/src/main/kotlin/dev/h82/note/android/AndroidTransport.kt;apple/Sources/NoteSDK/CoreBluetoothTransport.swift	Native scanning and shared Rust session replace the browser API
 packages/web/tsconfig.build.json	100644	b761f0a4f7d72784f7758589791071785fef25b3	excluded	-	TypeScript build configuration is retired
 packages/web/tsconfig.json	100644	a0b43515f4a0fd3d6084d93bb5487b7ed66fbb94	excluded	-	TypeScript build configuration is retired
 pnpm-lock.yaml	100644	3df40fde19ae13857f6bb6d331b841997673a8df	excluded	-	Node dependency lock is retired
 pnpm-workspace.yaml	100644	4b31c5707eb02b95f01a73942ea83d3547d12689	excluded	-	Node workspace is retired
-scripts/check-audio.sh	100644	d9c26f88c17e03e4edd5d3abd01d68ae803a8b0e	rewritten	scripts/check-audio.sh	Verify unchanged reference audio fixtures using Rust and FFmpeg
+scripts/check-audio.sh	100644	d9c26f88c17e03e4edd5d3abd01d68ae803a8b0e	rewritten	tools/check-audio.sh	Verify unchanged reference audio fixtures using Rust and FFmpeg
 scripts/check-audio/main.swift	100644	16a476e3f2537d23148ebac663695d64c50b56af	rewritten	crates/note-audio/examples/audio_fixture.rs	Produce full and split reference files using Rust
-scripts/check-pack.mjs	100644	9cc84acf579b51e4dbbc1ace2bffe35003865dbf	rewritten	scripts/check-pack.py	Inspect Rust and native package contents without Node
+scripts/check-pack.mjs	100644	9cc84acf579b51e4dbbc1ace2bffe35003865dbf	rewritten	tools/check-sdk.py	Inspect Rust and native package contents without Node
 t3.json	100644	1f7507ae692a906e46c5f681f190c4a8098df6f2	rewritten	t3.json	Set up the Rust workspace
 tsconfig.base.json	100644	108a1d443aaa5ddb0019a94390dc4c44a1aded0f	excluded	-	TypeScript compiler configuration is retired

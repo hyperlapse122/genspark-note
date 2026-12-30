@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 import NoteAudio
-import NoteBridge
+import NoteTesting
 import NoteSDK
 import XCTest
 @testable import NoteExample
