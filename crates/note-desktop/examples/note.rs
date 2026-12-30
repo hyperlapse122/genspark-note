@@ -142,7 +142,9 @@ mod desktop {
             let transport = Arc::downgrade(&transport);
             let session = Arc::downgrade(&session);
             move || {
-                cancelled.store(true, Ordering::Relaxed);
+                if !cancelled.swap(true, Ordering::Relaxed) {
+                    eprintln!("Stopping. A Wi-Fi scan in progress can take up to 20 seconds.");
+                }
                 if let Some(session) = session.upgrade() {
                     session.cancel();
                 }

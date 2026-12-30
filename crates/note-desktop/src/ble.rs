@@ -21,6 +21,7 @@ mod platform;
 use platform::Link;
 
 const CONTROL: Duration = Duration::from_secs(8);
+const PROMPT: Duration = Duration::from_secs(60);
 const CLOSE: Duration = Duration::from_secs(3);
 const NAME: &str = "SecondBrain Note";
 
@@ -54,7 +55,15 @@ impl Bluetooth {
                 .insert(self.runtime.block_on(deadline(Manager::new()))?),
         };
         self.runtime.block_on(async {
-            let adapters = deadline(manager.adapters()).await?;
+            // On macOS this waits for the user to answer the first Bluetooth prompt.
+            let adapters = if cfg!(target_os = "macos") {
+                timeout(PROMPT, manager.adapters())
+                    .await
+                    .map_err(|_| NoteError::Permission)?
+                    .map_err(ble_error)?
+            } else {
+                deadline(manager.adapters()).await?
+            };
             let mut adapter = None;
             let mut denied = false;
             for candidate in adapters {
@@ -64,6 +73,8 @@ impl Bluetooth {
                         break;
                     }
                     Err(NoteError::Permission) => denied = true,
+                    // CoreBluetooth reports a refused prompt this way.
+                    Ok(CentralState::Unknown) if cfg!(target_os = "macos") => denied = true,
                     _ => (),
                 }
             }
