@@ -1,0 +1,2 @@
+# note-firmware joins these files by line, also on Windows.
+crates/note-firmware/renode/** text eol=lf
