@@ -1,6 +1,6 @@
 # SecondBrain Note firmware execution
 
-Firmware execution is blocked. The manufacturer documents updates for a physical SecondBrain Note through its app. As of 2026-12-30, this investigation found no manufacturer-provided image authorized for execution on a local host and no board specification sufficient to boot one. The `note-firmware` command checks a local path and exits with an error. It does not start a CPU, a bridge, or the protocol emulator.
+Firmware execution is blocked. The manufacturer documents updates for a physical SecondBrain Note through its app. As of 2026-12-30, this investigation has no firmware image and no board specification sufficient to boot one. The app downloads the image from an endpoint that requires a signed-in Genspark session. The `note-firmware` command checks a local path and exits with an error. It does not start a CPU, a bridge, or the protocol emulator.
 
 ## Update a physical Note
 
@@ -13,11 +13,37 @@ If the update fails, move the phone closer to the Note, reconnect, and use the r
 
 ## Obtain a host-executable image
 
-The app update procedure installs firmware onto the recorder. Genspark's public instructions provide no export step, host image, or authorization for host execution. No public download URL, package contents, version choices, checksum, account requirements, or device requirements are confirmed for a host image. The signed-in account and paired recorder above apply to physical updates. [Genspark Help Center](https://www.genspark.ai/helpcenter/secondbrain-note), [Genspark Terms of Service](https://www.genspark.ai/terms)
+The app update procedure installs firmware onto the recorder. Genspark's public instructions provide no export step, host image, or authorization for host execution. The download route in the next section is the app's own. No package contents, version choices, or published checksum are confirmed. The signed-in account and paired recorder above apply to physical updates. [Genspark Help Center](https://www.genspark.ai/helpcenter/secondbrain-note), [Genspark Terms of Service](https://www.genspark.ai/terms)
 
 Genspark lists `support@genspark.ai` as the product support contact. An official distribution that permits local execution would need to identify the supported model and board revision, the image version and format, all required files, instructions for verifying integrity and authenticity, and the conditions for accessing and using the image. No supported download, file preparation, or integrity check can be documented until those details are available. [Genspark Shop safety and warranty guide](https://shop.genspark.ai/blogs/secondbrain-note/safety-warranty)
 
 Keep any authorized image and files derived from it on local disk outside the checkout. Exclude them from Git and Git LFS, test fixtures, builds, CI, caches, logs, pull requests, packages, and releases. The command accepts an explicit path and inspects file metadata. It does not read image contents, copy the image, or fetch firmware. Use a local filesystem for the path and its parent directories, including any targets of symbolic links.
+
+## How the app gets and sends the firmware
+
+These findings come from static analysis of the Android app, version 3.2.8. No image was downloaded and no update was run.
+
+| Step | Read in the app or measured | Inferred or unknown |
+| --- | --- | --- |
+| Check | `GET https://www.genspark.ai/api/hardware/firmware/check`. The app logs whether an update exists. | The required query parameters and the response schema are unknown. |
+| Download | `GET https://www.genspark.ai/api/hardware/firmware/download`. The app has a `?firmware_id=` query string and logs the host of the returned URL. | The query string belongs to this request. The storage host is unknown. |
+| Access | A request without a session returned HTTP 403 with `cf-mitigated: challenge` on 2026-12-30. | A signed-in session is required. This project does not bypass the challenge or extract session tokens. |
+| Start | The app writes `*APP#upgrade#` followed by the file size, the packet size, and the packet count. | The order of the three fields was inferred from the order in which the code loads them. |
+| Send | The recorder requests a packet with `*DEV#otareq#<status>#<number>#`. The app replies with `*APP#ota#<number>#<length>#<check>#` and the bytes. | |
+| Check value | Protocol 18 and later uses CRC-32 for each packet. Earlier protocols use an 8-bit sum. | |
+| Stop | The app writes `*APP#otactrl#0#`. The recorder replies with `*DEV#otactrl#`. | |
+| Version | `*APP#version#` returns two text fields. | The meaning of the second field is unknown. |
+
+The app reads the image as raw bytes at packet offsets. The transfer code examined does not parse a header, name a CPU, or decrypt the file. The recorder reports separate errors for the version, device code, `idMark`, SKU, file size, and whole-file verification. Those errors suggest that the image carries identity and integrity data. The app cannot reveal the layout.
+
+### Supply an image
+
+Save the image outside the checkout. Record its SHA-256 digest, the firmware version, and how you obtained it. The first analysis must answer these questions before anyone writes a board description:
+
+1. Is the image encrypted or compressed as a whole? An encrypted image cannot run in Renode without the key held by the recorder.
+2. Which instruction set does the code use? Renode can run the image only if it supports that CPU. Several audio chip vendors use private instruction sets.
+3. Where are the load address, vector table, and separate cores or radio images?
+4. Which code runs from the chip's boot ROM? An update image normally omits that ROM.
 
 ## Check a local path
 
