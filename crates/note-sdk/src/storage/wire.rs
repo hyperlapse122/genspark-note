@@ -1,7 +1,7 @@
 use super::disk::Import;
 use crate::{NoteError as E, Recording, Session};
 use serde_json::Value;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub(super) const WAIT_SLICE_MS: u32 = 100;
 const LIST_MS: u32 = 3_000;
@@ -50,11 +50,11 @@ pub(super) fn wait<T>(
     ms: u32,
     mut parse: impl FnMut(&[u8]) -> Option<T>,
 ) -> Result<Option<T>, E> {
-    let mut deadline = Instant::now() + Duration::from_millis(u64::from(ms));
+    let mut deadline = session.now() + Duration::from_millis(u64::from(ms));
     let mut incoming = session.storage_incoming();
     loop {
         session.check_cancelled()?;
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let remaining = deadline.saturating_duration_since(session.now());
         if remaining.is_zero() {
             return Ok(None);
         }
@@ -67,7 +67,7 @@ pub(super) fn wait<T>(
         }
         let now = session.storage_incoming();
         if now.is_some() && now != incoming {
-            deadline = deadline.max(Instant::now() + QUIET_LIMIT);
+            deadline = deadline.max(session.now() + QUIET_LIMIT);
         }
         incoming = now;
     }

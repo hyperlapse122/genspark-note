@@ -18,9 +18,6 @@ mod platform;
 #[path = "ble/gatt.rs"]
 mod platform;
 
-#[cfg(any(target_os = "linux", test))]
-mod att;
-
 use platform::Link;
 
 const CONTROL: Duration = Duration::from_secs(8);

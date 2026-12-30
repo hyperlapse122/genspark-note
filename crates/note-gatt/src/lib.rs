@@ -1,5 +1,6 @@
-//! ATT over the Linux LE fixed channel. The Bluetooth daemon can generate
-//! unrelated traffic on the same link, so only accept a matching reply.
+//! The recorder's GATT services over an ATT channel: the LE fixed channel of Linux or the radio
+//! model of `note-firmware`. A Bluetooth daemon can generate unrelated traffic on the same link,
+//! so only accept a matching reply.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -15,12 +16,16 @@ const CCCD: Uuid = uuid!("00002902-0000-1000-8000-00805f9b34fb");
 const MTU: u16 = 517;
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub(super) trait Channel {
+pub trait Channel {
     fn send(&mut self, pdu: &[u8]) -> Result<(), NoteError>;
     fn recv(&mut self, wait: Duration) -> Result<Option<Vec<u8>>, NoteError>;
+    /// The time that `wait` counts in.
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
 }
 
-pub(super) struct Att<C> {
+pub struct Att<C> {
     socket: Option<C>,
     mtu: u16,
     peer_mtu: u16,
@@ -31,7 +36,7 @@ pub(super) struct Att<C> {
 }
 
 impl<C: Channel> Att<C> {
-    pub(super) fn open(socket: C) -> Result<Self, NoteError> {
+    pub fn open(socket: C) -> Result<Self, NoteError> {
         let mut link = Self {
             socket: Some(socket),
             mtu: 23,
@@ -85,44 +90,48 @@ impl<C: Channel> Att<C> {
         Ok(link)
     }
 
-    pub(super) fn max_write(&self) -> u32 {
+    pub fn max_write(&self) -> u32 {
         u32::from(self.mtu.min(self.peer_mtu) - 3)
     }
 
-    pub(super) fn write(&mut self, data: &[u8]) -> Result<(), NoteError> {
+    pub fn write(&mut self, data: &[u8]) -> Result<(), NoteError> {
         let mut pdu = packet(0x52, &[self.command]);
         pdu.extend_from_slice(data);
         self.send(&pdu)
     }
 
-    pub(super) fn receive(&mut self, wait: Duration) -> Result<Option<Vec<u8>>, NoteError> {
-        let deadline = Instant::now() + wait;
+    pub fn receive(&mut self, wait: Duration) -> Result<Option<Vec<u8>>, NoteError> {
+        let deadline = self.now() + wait;
         while self.pending.is_empty() {
-            let Some(pdu) = self.recv(deadline.saturating_duration_since(Instant::now()))? else {
+            let Some(pdu) = self.recv(deadline.saturating_duration_since(self.now()))? else {
                 return Ok(None);
             };
             self.unsolicited(&pdu)?;
-            if Instant::now() >= deadline {
+            if self.now() >= deadline {
                 break;
             }
         }
         Ok(self.pending.pop_front())
     }
 
-    pub(super) fn info(&mut self) -> Option<String> {
+    pub fn info(&mut self) -> Option<String> {
         let reply = self.request(&packet(0x0a, &[self.info])).ok()??;
         Some(String::from_utf8_lossy(&reply[1..]).into_owned())
     }
 
-    pub(super) fn battery(&mut self) -> Option<u8> {
+    pub fn battery(&mut self) -> Option<u8> {
         let reply = self.request(&packet(0x08, &[1, u16::MAX, 0x2a19])).ok()??;
         (reply.get(1) == Some(&3))
             .then(|| reply.get(4).copied().filter(|level| *level <= 100))
             .flatten()
     }
 
-    pub(super) fn is_closed(&self) -> bool {
+    pub fn is_closed(&self) -> bool {
         self.socket.is_none()
+    }
+
+    fn now(&self) -> Instant {
+        self.socket.as_ref().map_or_else(Instant::now, C::now)
     }
 
     fn send(&mut self, pdu: &[u8]) -> Result<(), NoteError> {
@@ -155,9 +164,9 @@ impl<C: Channel> Att<C> {
 
     fn request(&mut self, pdu: &[u8]) -> Result<Option<Vec<u8>>, NoteError> {
         self.send(pdu)?;
-        let deadline = Instant::now() + RESPONSE_TIMEOUT;
+        let deadline = self.now() + RESPONSE_TIMEOUT;
         loop {
-            let wait = deadline.saturating_duration_since(Instant::now());
+            let wait = deadline.saturating_duration_since(self.now());
             if wait.is_zero() {
                 self.socket = None;
                 return Err(NoteError::NoReply);

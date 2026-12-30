@@ -1,5 +1,9 @@
 //! Runs a user-supplied SecondBrain Note firmware image, unmodified, in Renode.
 
+mod central;
+
+pub use central::Central;
+
 use std::error::Error;
 use std::ffi::OsStr;
 use std::fmt;
@@ -14,9 +18,14 @@ const CPU: &str = include_str!("../renode/cpu.cs");
 const ISA_EXEC: &str = include_str!("../renode/isa-exec.txt");
 const ISA_TABLE: &str = include_str!("../renode/isa-table.txt");
 const PERIPHERALS: &str = include_str!("../renode/peripherals.cs");
+const RADIO: &str = include_str!("../renode/radio.cs");
 const BOARD: &str = include_str!("../renode/br28.repl");
 /// Presses the key to boot, record and stop. Needs a card.
 const RECORD: &str = include_str!("../renode/record.resc");
+/// Presses the key to boot and leaves the recorder running.
+const RADIO_ON: &str = include_str!("../renode/radio.resc");
+/// A key press for the monitor of a running recorder.
+const PRESS: &str = include_str!("../renode/press.resc");
 
 /// The transport header in front of the scrambled application: `<<`, SKU, vendor, hardware, version, `>>`.
 const HEADER: u64 = 0x14;
@@ -130,6 +139,9 @@ pub enum Run {
     /// Leave the Renode monitor open with the board paused.
     #[default]
     Monitor,
+    /// Boot, keep running and let a [`Central`] connect through this loopback port. The monitor
+    /// stays open.
+    Radio(u16),
     /// Boot, record for a few seconds, stop, then exit.
     Record,
     /// Run the user's Renode script, then exit.
@@ -144,7 +156,7 @@ pub struct Session {
     /// Chip key of the flash scrambler.
     pub key: u16,
     pub card: Option<PathBuf>,
-    /// Start with the setting that marks the recorder as registered to an owner.
+    /// Start with the settings of a recorder in use: its name, and that it has an owner.
     pub registered: bool,
     pub run: Run,
 }
@@ -160,7 +172,7 @@ impl Session {
         let settings = board.path().join("settings.bin");
         let start = self.start_script(&settings)?;
         let script = match &self.run {
-            Run::Monitor => None,
+            Run::Monitor | Run::Radio(_) => None,
             Run::Record => Some(RECORD.to_owned()),
             Run::Script(path) => {
                 check(Input::Script, path)?;
@@ -185,6 +197,11 @@ impl Session {
             .args(["--console", "--disable-gui", "--plain"])
             .current_dir(board.path());
         match script {
+            None if matches!(self.run, Run::Radio(_)) => {
+                write("radio.resc", RADIO_ON)?;
+                write("press.resc", PRESS)?;
+                command.args(["-e", "include @start.resc; include @radio.resc"])
+            }
             None => command.args(["-e", "include @start.resc"]),
             Some(script) => {
                 write("script.resc", &script)?;
@@ -239,6 +256,10 @@ impl Session {
         } else {
             String::new()
         };
+        let radio = match self.run {
+            Run::Radio(port) => format!("sysbus.radio Port {port}\n"),
+            _ => String::new(),
+        };
         // The encoder needs about this speed to keep up with the microphone. Pin PB1 low is a pressed key.
         Ok(format!(
             "include @br28.cs\n\
@@ -250,7 +271,7 @@ impl Session {
              sysbus.cpu1 PerformanceInMips 300\n\
              emulation SetGlobalQuantum \"0.0005\"\n\
              emulation SetGlobalSerialExecution true\n\
-             {settings}{card}",
+             {settings}{card}{radio}",
             quoted(Input::Image, &self.image)?,
             quoted(Input::Rom, &self.rom)?,
             self.key,
@@ -262,21 +283,23 @@ fn board_source() -> String {
     CPU.replace("//EXEC\n", ISA_EXEC)
         .replace("//TABLE\n", ISA_TABLE)
         .replace("//SFR\n", PERIPHERALS)
+        .replace("//RADIO\n", RADIO)
 }
 
-/// A settings area whose only record is item 0x95 with value 1.
+/// A settings area with the two records that a recorder in use has. Item 0x95 marks it as
+/// registered. Item 0x96 is the Bluetooth name, which the firmware itself writes on a factory reset.
 fn registered_settings() -> Vec<u8> {
-    const ITEM: u16 = 0x95;
-    let value = [1u8];
-    let mut area = vec![0xff; 0x2000];
-    area[..4].copy_from_slice(&[0x5a, 0x5a, 0x5a, 0xff]);
-    area[4..8].copy_from_slice(&[
-        crc16(&value) as u8,
-        ITEM as u8,
-        (value.len() as u8 & 0xf) << 4 | (ITEM >> 8) as u8,
-        (value.len() >> 4) as u8,
-    ]);
-    area[8] = value[0];
+    let mut area = vec![0x5a, 0x5a, 0x5a, 0xff];
+    for (item, value) in [(0x95u16, &[1u8][..]), (0x96, b"SecondBrain Note\0\0")] {
+        area.extend([
+            crc16(value) as u8,
+            item as u8,
+            (value.len() as u8 & 0xf) << 4 | (item >> 8) as u8,
+            (value.len() >> 4) as u8,
+        ]);
+        area.extend(value);
+    }
+    area.resize(0x2000, 0xff);
     area
 }
 
@@ -343,23 +366,30 @@ mod tests {
     #[test]
     fn the_board_source_contains_every_generated_part() {
         let source = board_source();
-        for marker in ["//EXEC\n", "//TABLE\n", "//SFR\n"] {
-            assert_eq!(CPU.matches(marker).count(), 1, "{marker}");
+        for (file, marker) in [
+            (CPU, "//EXEC\n"),
+            (CPU, "//TABLE\n"),
+            (CPU, "//SFR\n"),
+            (PERIPHERALS, "//RADIO\n"),
+        ] {
+            assert_eq!(file.matches(marker).count(), 1, "{marker}");
             assert!(!source.contains(marker), "{marker}");
         }
-        for part in [ISA_EXEC, ISA_TABLE, PERIPHERALS] {
+        for part in [ISA_EXEC, ISA_TABLE, RADIO] {
             assert!(source.contains(part));
         }
     }
 
     #[test]
-    fn the_registered_setting_is_one_record_in_an_erased_area() {
+    fn the_settings_are_two_records_in_an_erased_area() {
         let area = registered_settings();
         assert_eq!(area.len(), 0x2000);
         assert_eq!(
             area[..9],
             [0x5a, 0x5a, 0x5a, 0xff, 0x21, 0x95, 0x10, 0x00, 0x01]
         );
-        assert!(area[9..].iter().all(|byte| *byte == 0xff));
+        assert_eq!(area[10..13], [0x96, 0x20, 0x01]);
+        assert_eq!(area[13..31], *b"SecondBrain Note\0\0");
+        assert!(area[31..].iter().all(|byte| *byte == 0xff));
     }
 }

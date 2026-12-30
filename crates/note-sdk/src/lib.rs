@@ -5,7 +5,7 @@ uniffi::setup_scaffolding!();
 mod protocol;
 mod session;
 mod storage;
-pub use session::Session;
+pub use session::{Clock, Session};
 pub use storage::note_request_id;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, uniffi::Error)]

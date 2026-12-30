@@ -119,6 +119,20 @@ impl State {
     }
 }
 
+/// The time that a session waits by. A recorder in an emulator has a time of its own.
+pub trait Clock: Send + Sync {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+    fn sleep(&self, time: Duration) {
+        std::thread::sleep(time);
+    }
+}
+
+struct SystemClock;
+
+impl Clock for SystemClock {}
+
 #[derive(uniffi::Object)]
 pub struct Session {
     pub(crate) transport: Arc<dyn Transport>,
@@ -128,9 +142,50 @@ pub struct Session {
     state: Mutex<State>,
     changed: Condvar,
     cancelled: AtomicBool,
+    clock: Arc<dyn Clock>,
 }
 
 impl Session {
+    /// A session on another clock than the system's.
+    pub fn with_clock(
+        transport: Arc<dyn Transport>,
+        clock: Arc<dyn Clock>,
+        owner: String,
+        directory: String,
+        app_key: String,
+        auth_key_hex: String,
+    ) -> Result<Arc<Self>, E> {
+        if owner.trim().is_empty() || directory.is_empty() {
+            return Err(E::InvalidInput);
+        }
+        let root = PathBuf::from(directory).join(format!("{:x}", Sha256::digest(owner.as_bytes())));
+        Ok(Arc::new(Self {
+            keys: Credentials::parse(&app_key, &auth_key_hex)?,
+            transport,
+            root,
+            state: Mutex::new(State {
+                subscribed: true,
+                ..State::default()
+            }),
+            operation: Mutex::new(()),
+            changed: Condvar::new(),
+            cancelled: AtomicBool::new(false),
+            clock,
+        }))
+    }
+
+    pub(crate) fn now(&self) -> Instant {
+        self.clock.now()
+    }
+
+    fn elapsed(&self, since: Instant) -> Duration {
+        self.now().saturating_duration_since(since)
+    }
+
+    fn deadline(&self, ms: u32) -> Instant {
+        self.now() + Duration::from_millis(u64::from(ms))
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap()
     }
@@ -241,7 +296,7 @@ impl Session {
             if let Some(frame) = self.state().decoder.next()? {
                 return Ok(Some(frame));
             }
-            let Some(left) = until.checked_duration_since(Instant::now()) else {
+            let Some(left) = until.checked_duration_since(self.now()) else {
                 return Ok(None);
             };
             let ms = left.as_millis().clamp(1, 100) as u32;
@@ -272,7 +327,7 @@ impl Session {
     }
 
     pub(crate) fn storage_receive(&self, timeout_ms: u32) -> Result<Option<Vec<u8>>, E> {
-        let until = deadline(timeout_ms);
+        let until = self.deadline(timeout_ms);
         while let Some(frame) = self.receive(until)? {
             if let Frame::Storage(data) = frame {
                 return Ok(Some(data));
@@ -299,7 +354,7 @@ impl Session {
             self.check_cancelled()?;
             self.storage_write(frame)?;
         }
-        let until = deadline(15_000);
+        let until = self.deadline(15_000);
         let mut binding = false;
         let mut early = Vec::new();
         loop {
@@ -333,7 +388,7 @@ impl Session {
             s.connected = true;
             s.battery = battery;
             s.label = label;
-            s.battery_at = Some(Instant::now());
+            s.battery_at = Some(self.now());
             s.foreign_take = false;
             s.awaiting_identity = s.take.phase != Phase::Idle;
             s.emit("ready", vec![]);
@@ -358,17 +413,15 @@ impl Session {
                     if attempt == 2 || !matches!(e, E::NoReply | E::Disconnected) {
                         return Err(e);
                     }
-                    let _wait = self
-                        .changed
-                        .wait_timeout_while(self.state(), Duration::from_secs(2 << attempt), |_| {
-                            !self.cancelled.load(Ordering::Acquire)
-                        })
-                        .unwrap();
+                    let until = self.deadline(2000 << attempt);
+                    while self.now() < until && !self.cancelled.load(Ordering::Acquire) {
+                        self.clock.sleep(Duration::from_millis(50));
+                    }
                 }
             }
         }
         let pending = self.state().take.clone();
-        let until = deadline(if pending.phase == Phase::Idle {
+        let until = self.deadline(if pending.phase == Phase::Idle {
             100
         } else {
             1500
@@ -476,12 +529,12 @@ impl Session {
                             from_button: true,
                             ..Take::default()
                         };
-                        s.last_audio = Some(Instant::now());
+                        s.last_audio = Some(self.now());
                     })?,
                     2 => self.change("paused", |s| s.take.phase = Phase::Paused)?,
                     3 => self.change("resuming", |s| {
                         s.take.phase = Phase::Starting;
-                        s.last_audio = Some(Instant::now());
+                        s.last_audio = Some(self.now());
                     })?,
                     _ => return Err(E::Corrupt),
                 }
@@ -527,7 +580,7 @@ impl Session {
                         s.take.phase = Phase::Paused
                     } else if !matches!(s.take.phase, Phase::Recording | Phase::Ending) {
                         s.take.phase = Phase::Starting;
-                        s.last_audio = Some(Instant::now());
+                        s.last_audio = Some(self.now());
                     }
                 })?;
             }
@@ -541,7 +594,7 @@ impl Session {
                 }
                 let first = s.take.phase != Phase::Recording;
                 s.take.phase = Phase::Recording;
-                s.last_audio = Some(Instant::now());
+                s.last_audio = Some(self.now());
                 if first {
                     let kind = if s.take.from_button {
                         "deviceRecording"
@@ -564,14 +617,14 @@ impl Session {
     }
 
     fn command(&self, action: u8, quality: u8) -> Result<Snapshot, E> {
-        let deadline = deadline(6000);
+        let limit = self.deadline(6000);
         let mut heard = false;
         for _ in 0..4 {
             self.check_cancelled()?;
             if !heard {
                 self.storage_write(protocol::record(action, quality))?;
             }
-            let until = (Instant::now() + Duration::from_millis(1500)).min(deadline);
+            let until = (self.now() + Duration::from_millis(1500)).min(limit);
             while let Some(frame) = self.receive(until)? {
                 if matches!(&frame,Frame::Record(a,_,_) if *a==action) {
                     heard = true
@@ -597,10 +650,6 @@ impl Session {
     }
 }
 
-fn deadline(ms: u32) -> Instant {
-    Instant::now() + Duration::from_millis(u64::from(ms))
-}
-
 #[uniffi::export]
 impl Session {
     #[uniffi::constructor]
@@ -611,22 +660,14 @@ impl Session {
         app_key: String,
         auth_key_hex: String,
     ) -> Result<Arc<Self>, E> {
-        if owner.trim().is_empty() || directory.is_empty() {
-            return Err(E::InvalidInput);
-        }
-        let root = PathBuf::from(directory).join(format!("{:x}", Sha256::digest(owner.as_bytes())));
-        Ok(Arc::new(Self {
-            keys: Credentials::parse(&app_key, &auth_key_hex)?,
+        Self::with_clock(
             transport,
-            root,
-            state: Mutex::new(State {
-                subscribed: true,
-                ..State::default()
-            }),
-            operation: Mutex::new(()),
-            changed: Condvar::new(),
-            cancelled: AtomicBool::new(false),
-        }))
+            Arc::new(SystemClock),
+            owner,
+            directory,
+            app_key,
+            auth_key_hex,
+        )
     }
 
     pub fn scan(&self, timeout_ms: u32) -> Result<Vec<Device>, E> {
@@ -713,7 +754,7 @@ impl Session {
                 ..Take::default()
             };
             s.progress = 0;
-            s.last_audio = Some(Instant::now());
+            s.last_audio = Some(self.now());
         })?;
         self.command(1, quality)
     }
@@ -743,7 +784,7 @@ impl Session {
         }
         self.change("resuming", |s| {
             s.take.phase = Phase::Starting;
-            s.last_audio = Some(Instant::now());
+            s.last_audio = Some(self.now());
         })?;
         self.command(3, take.quality)
     }
@@ -767,17 +808,17 @@ impl Session {
         if !self.state().connected {
             return Err(E::Disconnected);
         }
-        if let Some(frame) = self.receive(deadline(timeout_ms))? {
+        if let Some(frame) = self.receive(self.deadline(timeout_ms))? {
             self.handle(frame)?;
         }
         if self
             .state()
             .battery_at
-            .is_some_and(|at| at.elapsed() >= Duration::from_secs(30))
+            .is_some_and(|at| self.elapsed(at) >= Duration::from_secs(30))
         {
             let charge = self.transport.battery().filter(|v| *v <= 100);
             let mut s = self.state();
-            s.battery_at = Some(Instant::now());
+            s.battery_at = Some(self.now());
             if s.battery != charge {
                 s.battery = charge;
                 s.emit("battery", vec![]);
@@ -786,8 +827,8 @@ impl Session {
         }
         let s = self.state();
         if s.last_audio.is_some_and(|t| match s.take.phase {
-            Phase::Starting => t.elapsed() >= Duration::from_secs(5),
-            Phase::Recording => t.elapsed() >= Duration::from_secs(10),
+            Phase::Starting => self.elapsed(t) >= Duration::from_secs(5),
+            Phase::Recording => self.elapsed(t) >= Duration::from_secs(10),
             _ => false,
         }) {
             drop(s);

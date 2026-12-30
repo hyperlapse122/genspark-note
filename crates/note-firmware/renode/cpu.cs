@@ -329,6 +329,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private const ulong Slice = 40;
         private Pi32v2 partner;
+        public Pi32v2 Partner => partner;
         private readonly Pi32v2 bootCore;
 
         private bool RunSlice(ulong count)
@@ -354,20 +355,41 @@ namespace Antmicro.Renode.Peripherals.CPU
             }
             catch (Exception ex)
             {
-                fault = ex.Message + " at pc=" + cur.ToString("x");
-                this.Log(
-                    LogLevel.Error,
-                    "CPU stopped: {0}\n{1}\nrecent: {2}",
-                    fault,
-                    Regs(),
-                    Recent()
-                );
-                if (!(ex is CpuFault))
-                    this.Log(LogLevel.Error, ex.ToString());
+                Fail(ex);
                 return false;
             }
             return true;
         }
+
+        private void Fail(Exception ex)
+        {
+            fault = ex.Message + " at pc=" + cur.ToString("x");
+            this.Log(
+                LogLevel.Error,
+                "CPU stopped: {0}\n{1}\nrecent: {2}",
+                fault,
+                Regs(),
+                Recent()
+            );
+            if (!(ex is CpuFault))
+                this.Log(LogLevel.Error, ex.ToString());
+        }
+
+        // A device that reaches into memory on its own timer stops the core like an instruction would. Uncaught, it ends Renode.
+        public Action Guarded(Action act) =>
+            () =>
+            {
+                if (fault != null)
+                    return;
+                try
+                {
+                    act();
+                }
+                catch (Exception ex)
+                {
+                    Fail(ex);
+                }
+            };
 
         // A register that answers the same value this many times in a row is one the model lacks: stop and say so.
         public int PollLimit { get; set; } = 3000000;

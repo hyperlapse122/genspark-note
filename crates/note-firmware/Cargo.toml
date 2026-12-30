@@ -8,6 +8,8 @@ description = "Runs a local Genspark SecondBrain Note firmware image in Renode"
 
 [dependencies]
 clap = "4"
+note-gatt = { path = "../note-gatt" }
+note-sdk = { path = "../note-sdk" }
 tempfile = "3"
 
 [dev-dependencies]

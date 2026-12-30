@@ -23,7 +23,7 @@ The default non-Apple Swift installation lacked Foundation and PackageDescriptio
 | --- | --- | --- |
 | macOS 27.4 arm64, rustc 1.99.1. `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace` | Format clean, zero warnings, deterministic tests | Passed on a clean index export. The initial 65 ordinary tests passed. A fresh archive of `bc7da0b` passed 66 with the additional stale named-stop case. One protected test stayed excluded in both runs. |
 | `cargo build --locked -p note-desktop --example note` and `target/debug/examples/note --help` | Link example against OS libraries, show commands without connecting | Passed on macOS. No developer network changes. |
-| `cargo test --locked -p note-desktop --all-targets`, corresponding Clippy run and example help | Compile native adapters and exercise driver contracts | macOS arm64 and Linux aarch64 passed 12 tests each. Tests use synthetic ATT packets and fake network drivers. |
+| `cargo test --locked -p note-desktop --all-targets`, corresponding Clippy run and example help | Compile native adapters and exercise driver contracts | macOS arm64 and Linux aarch64 passed 12 tests each. Tests use synthetic ATT packets and fake network drivers. The three ATT tests are now in `note-gatt`. |
 | `cargo check --locked --target x86_64-pc-windows-msvc -p note-desktop --all-targets` and Clippy with that target | Compile Windows code paths | Cross-check passed. The [Windows job](https://github.com/hyperlapse122/genspark-note/actions/runs/52563056400/job/162635068381) also built the desktop example and passed 67 workspace tests, including 13 desktop tests, at `b9d01be`. The [macOS job](https://github.com/hyperlapse122/genspark-note/actions/runs/52563056400/job/162635068540) passed 66 tests. Both excluded the protected test. |
 | `scripts/generate.sh` | Generate Kotlin and Swift from linked libraries using the locked generator | Passed without edits. A temporary symlinked Cargo cache initially confused Askama. A canonical path fixed it. |
 | `python3 scripts/check-migration.py` and `python3 scripts/check-pack.py source` | Exact baseline tree, current paths, package versions, license inventory, production graph | Passed with the baseline Git object present. Source-only exports also passed structural checks. Omitting or duplicating a mapping was rejected. |
@@ -114,10 +114,20 @@ These runs used Linux x86_64, Renode 1.17.1 and image 1.4.6 with the SHA-256 in 
 
 | Procedure | Expected | Observed |
 | --- | --- | --- |
-| `cargo test -p note-firmware --test record -- --ignored` with the local files | Boot the unmodified image, record a tone, stop, and leave a valid file on the card | Passed in two runs of 70 and 86 seconds. The firmware wrote 8,240 bytes, which are 206 Opus packets. The CRC-32 in its index matched the file. |
+| `cargo test -p note-firmware --test record -- --ignored` with the local files | Boot the unmodified image, record a tone, stop, and leave a valid file on the card | Passed in two runs of 70 and 86 seconds, and again in 120 seconds beside the protocol tests with the radio model in the board. The firmware wrote 8,240 bytes, which are 206 Opus packets. The CRC-32 in its index matched the file. |
 | Decode an earlier recording of the same tone with `note-audio` and FFmpeg | A 1 kHz tone | 1 kHz dominated. The components at 250, 500, 2,000 and 3,000 Hz were below 1% of it. |
 | `fsck.exfat` on the card | A consistent volume | Only the name hashes of the two files were wrong. The [firmware computes them differently](../firmware.md#the-image). |
 | `note-firmware` with a wrong chip key | Fail | The core stopped at its first instruction and the command exited with status 1. |
+
+The runs below used the owner's SDK keys. `Session` talked to the unmodified firmware over the modeled baseband. All its timeouts used the emulator's time.
+
+| Protocol test | Observed |
+| --- | --- |
+| Scan, authenticate, record, stream, stop, list, import over BLE, disconnect and connect again | Passed. The import matched the CRC-32 from the firmware, and its first bytes were the streamed audio. After the second connection the list was the same. |
+| Lose the link during a recording and reconnect | Passed. The firmware kept recording, announced the recording after the reconnect and resumed live audio without a further command. One file remained. |
+| Halt both cores, then ask for the file list | Passed. The request ended with `NoReply`. |
+| Press the recorder's key twice | Passed. The session changed to `recording` and back to `idle`, and one file remained. |
+| Run all three tests at once on a busy computer | With the system clock, runs at a load average above 100 ended in `NoAudio` or `NoReply`. On the emulator's time all three passed twice, in 204 and 310 seconds, on a computer whose load average was between 25 and 100. |
 
 ## Real recorder on Linux
 
@@ -168,7 +178,7 @@ The SwiftUI example ran at `055d026` on a physical iPhone with iOS 27.4 and conn
 ## Outstanding gates
 
 - The iOS Bluetooth dialog after a refusal and the transition to Settings were not checked on the iPhone. The Apple microphone adapter has host tests and device compilation. Live interruptions and route changes on a real phone remain unverified. The protected credential test did not run.
-- The manufacturer firmware has no radio in Renode. Firmware [gates 3 to 5](../firmware.md#verify-execution), which need an app to talk to the firmware, remain open on this Draft. The power core is not executed. No firmware, ROM, key or derived data was committed.
+- Only the Rust `Session` has talked to the manufacturer firmware in Renode. The Android and iOS apps have no transport to it. Wi-Fi import and a restart of the recorder are also open in [gates 3 and 4](../firmware.md#verify-execution). The power core is not executed. No firmware, ROM, key or derived data was committed.
 - Only the runs on Linux and the iPhone above used a real recorder. [Issue #7](https://github.com/hyperlapse122/genspark-note/issues/7) covers the remaining physical tests.
 
 For the clean-source repeat, extract `git archive bc7da0b` to an empty directory. Run the root build and package commands there. The first clean export used an empty target directory. The archive repeat reused a local Cargo compilation cache, regenerated the bindings and created fresh native consumer projects from versioned sources. No previous JavaScript dependency tree, generated application project, private credentials or firmware was used.

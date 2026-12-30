@@ -50,11 +50,20 @@ fn main() -> ExitCode {
                 .conflicts_with("script")
                 .help("Boot, make a short recording of a test tone, then exit"),
         )
+        .arg(
+            Arg::new("radio")
+                .long("radio")
+                .value_name("PORT")
+                .value_parser(value_parser!(u16).range(1..))
+                .conflicts_with_all(["script", "record"])
+                .help("Boot, then let a note_firmware::Central connect through this loopback port"),
+        )
         .arg(path("script", "Run a Renode script after setup, then exit. Without it the monitor stays open"))
         .get_matches();
 
     let run = match args.remove_one::<PathBuf>("script") {
         Some(script) => Run::Script(script),
+        None if args.contains_id("radio") => Run::Radio(args.remove_one("radio").expect("a port")),
         None if args.get_flag("record") => Run::Record,
         None => Run::Monitor,
     };

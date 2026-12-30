@@ -1,6 +1,6 @@
 # SecondBrain Note firmware emulator
 
-`note-firmware` runs the manufacturer's firmware image in [Renode](https://renode.io) without changing it. The firmware boots, sleeps and wakes, reacts to its key, records from a synthetic microphone and writes the recording to an exFAT card image. The emulator has no Bluetooth or Wi-Fi, so neither the SDK nor the apps can connect to it. For a model that they can connect to, use [`note-emulator`](emulator.md).
+`note-firmware` runs the manufacturer's firmware image in [Renode](https://renode.io) without changing it. The firmware boots, sleeps and wakes, reacts to its key, records from a synthetic microphone and writes the recording to an exFAT card image. The Rust `note_sdk::Session` can connect to it over a modeled Bluetooth LE baseband and speak the real protocol with the firmware. The Android and iOS apps cannot connect to it. For a model that they can connect to, use [`note-emulator`](emulator.md).
 
 You supply the firmware, the chip's mask ROM and the chip key. None of them is in this repository.
 
@@ -47,7 +47,34 @@ cargo run --locked -p note-firmware -- \
 
 The session holds the key to boot, presses it to start a recording of a 1 kHz tone, and presses it again to stop. It takes 70 to 90 seconds and ends with `none`, which means that neither core stopped on a fault. The card then holds a `.raw` recording and the index `uxfile.dat`. The card is the only input that the emulator writes to.
 
-`--registered` starts the recorder with the setting that marks it as owned. Without the setting, the firmware does not start a recording.
+`--registered` starts the recorder with two settings: the one that marks it as owned and its Bluetooth name. Without the first, the firmware does not start a recording.
+
+### Connect the SDK
+
+Replace `--record` with `--radio <PORT>`. The recorder boots and keeps running, and the Renode monitor stays open.
+
+```sh
+cargo run --locked -p note-firmware -- \
+	--image /path/to/image.bin --rom /path/to/rom.bin --key <HEX> \
+	--card /path/to/card.img --registered --radio 7602
+```
+
+In your Rust program, connect a `Central` to the port. It is the transport of the session and also its clock:
+
+```rust
+use std::sync::Arc;
+use note_firmware::Central;
+use note_sdk::Session;
+
+let radio = Arc::new(Central::new(7602)?);
+let session = Session::with_clock(radio.clone(), radio, owner, directory, app_key, auth_key)?;
+let device = session.scan(10_000)?.pop().expect("a Note");
+session.connect(device, false)?;
+```
+
+The firmware checks the same two keys as a recorder does, so you need [the keys of its owner](desktop.md). `Central::lose` breaks the link without a goodbye. To press the recorder's key, enter `include @press.resc` in the monitor.
+
+All timeouts use the emulator's time. That time passes only while the session waits for something, so a slow or busy computer makes a run longer but does not cause a timeout. The board stands still between two calls. While no `Central` is connected, the board runs freely.
 
 ### Control the recorder yourself
 
@@ -85,8 +112,9 @@ The command exits with status `2` for a usage error and `1` when it cannot run t
 | Microphone converter, Fourier engine, math coprocessor | Modeled. The input is a synthetic tone. |
 | Storage chip | Modeled as an eMMC part. Its contents are your card image. |
 | Power core (P11) | **Not executed.** It has a different instruction set. A stand-in answers its mailbox and runs the low-power timer. |
-| Bluetooth radio | **Not modeled.** Its registers keep what the firmware writes. Nothing is sent or received. |
-| Wi-Fi coprocessor | **Not modeled** |
+| Bluetooth LE baseband | Modeled for one advertiser and one connection. The link layer, the host stack, GATT and the recorder's protocol are the firmware's own code. The model moves their packets to and from `Central`. Every packet arrives. Radio frequency, channel hopping, whitening, access addresses, CRC and encryption are not modeled. |
+| Classic Bluetooth | **Not modeled** |
+| Wi-Fi coprocessor | **Not modeled.** `Central` reports a network error for a Wi-Fi import. |
 | Bootloader | Not part of an update image. The emulator sets the values that it hands to the application. |
 
 These points are inferred from how the firmware uses them. No chip manual or recorder confirmed them:
@@ -95,6 +123,7 @@ These points are inferred from how the firmware uses them. No chip manual or rec
 - The bootloader's hand-off values, the flash and eMMC identities, and the setting that means "registered".
 - The interrupt nesting rules and the speed of 300 million instructions per second. At 96 million, encoding fell behind the microphone and the recording never stopped.
 - That the ROM listing, which comes from another product with the same chip family, matches the recorder's ROM.
+- The registers and the parameter block of the baseband, and the setting that holds the Bluetooth name.
 - The instruction semantics, which come from [jvitkauskas/pi32v2-isa](https://github.com/jvitkauskas/pi32v2-isa) (CC0-1.0).
 
 ## The image
@@ -111,7 +140,7 @@ These points are inferred from how the firmware uses them. No chip manual or rec
 
 ## How the emulator is built
 
-`note-firmware` joins the files in [`crates/note-firmware/renode`](../crates/note-firmware/renode) in a temporary directory and starts Renode there. `cpu.cs` is the processor, `peripherals.cs` the devices and `br28.repl` the board. [`scripts/generate-pi32v2.py`](../scripts/generate-pi32v2.py) generates `isa-table.txt` and `isa-exec.txt` from `pi32v2.toml`:
+`note-firmware` joins the files in [`crates/note-firmware/renode`](../crates/note-firmware/renode) in a temporary directory and starts Renode there. `cpu.cs` is the processor, `peripherals.cs` the devices, `radio.cs` the Bluetooth baseband and `br28.repl` the board. [`central.rs`](../crates/note-firmware/src/central.rs) is the other end of the connection. It shares its ATT client, `note-gatt`, with the Linux transport of `note-desktop`. [`scripts/generate-pi32v2.py`](../scripts/generate-pi32v2.py) generates `isa-table.txt` and `isa-exec.txt` from `pi32v2.toml`:
 
 ```sh
 python3 scripts/generate-pi32v2.py /path/to/pi32v2.toml
@@ -121,7 +150,7 @@ The checked-in files come from `pi32v2.toml` at commit [`3608ed1`](https://githu
 
 ## Verify execution
 
-The ordinary tests use synthetic files and need neither Renode nor an image. The recording test is ignored unless you ask for it:
+The ordinary tests use synthetic files and need neither Renode nor an image. The recording test and the protocol tests are ignored unless you ask for them:
 
 ```sh
 export NOTE_FIRMWARE_IMAGE=/path/to/image.bin NOTE_FIRMWARE_ROM=/path/to/rom.bin
@@ -129,15 +158,27 @@ export NOTE_FIRMWARE_KEY=<HEX> NOTE_FIRMWARE_CARD=/path/to/empty-card.img
 cargo test --locked -p note-firmware --test record -- --ignored
 ```
 
-It copies the card, makes the recording, and checks four results. The image is unchanged. The index names one recording with its size. The CRC-32 that the firmware stored matches the file. `note-audio` reads the packets as Opus.
+The recording test copies the card, makes the recording, and checks four results. The image is unchanged. The index names one recording with its size. The CRC-32 that the firmware stored matches the file. `note-audio` reads the packets as Opus.
+
+The protocol tests also need the SDK keys in `NOTE_APP_KEY` and `NOTE_AUTH_AES_KEY_HEX`:
+
+```sh
+cargo test --locked -p note-firmware --test protocol -- --ignored
+```
+
+| Test | What it checks |
+| --- | --- |
+| `a_recording_streams_and_imports_and_the_session_connects_again` | Scan, authenticate, read the battery, record, stop, list and import over BLE. The import matches the firmware's CRC-32 and starts with the streamed audio. A new connection lists the same file. |
+| `the_firmware_records_on_without_a_link_and_is_silent_without_a_cpu` | Lose the link during a recording, reconnect, receive live audio again and stop. Then halt both cores. The next request must end with `NoReply`. |
+| `the_key_of_the_recorder_starts_and_stops_a_take` | Press the recorder's key twice. The session follows both changes. |
 
 | Gate | Status |
 | --- | --- |
 | 1. The identified image executes | Passed |
 | 2. The key and a known audio input produce a recording on virtual storage | Passed |
-| 3. Each app exchanges commands with the firmware | Open. It needs a Bluetooth controller model. |
-| 4. File transfer, disconnect, reconnect and restart | Open. It needs gate 3. |
-| 5. Responses stop when the firmware CPU stops | Open. It needs gate 3. |
+| 3. Each app exchanges commands with the firmware | Passed for the Rust `Session`, which the apps use through their bindings. Open for the Android and iOS apps, which have no transport to this emulator. |
+| 4. File transfer, disconnect, reconnect and restart | Passed over BLE for transfer, disconnect and reconnect. Open for Wi-Fi and for a restart of the recorder. |
+| 5. Responses stop when the firmware CPU stops | Passed |
 
 ## Update a physical Note
 

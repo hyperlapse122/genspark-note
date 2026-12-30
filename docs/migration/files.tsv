@@ -43,8 +43,8 @@ packages/node/CHANGELOG.md	100644	042f0b45da0f017d7719e2a895ce017608d29273	exclu
 packages/node/LICENSE	100644	c8649872cdd90c42f807ce57036e32c5ccdc438a	consolidated	LICENSE	Duplicate package license is covered by the repository license
 packages/node/README.md	100644	21e32b30f77182354db6207d736a6e89a443d528	rewritten	docs/desktop.md	Document desktop Rust transport and setup
 packages/node/package.json	100644	92fdd3b4b1f22774b8332fa052d985537bf86626	rewritten	crates/note-desktop/Cargo.toml	Rust desktop package replaces Node runtime entrypoint
-packages/node/src/att.test.ts	100644	286de50aafe43a0641224149d03dbfee10f5c9e4	rewritten	crates/note-desktop/src/ble/att.rs	Desktop adapter, shared session, storage, or synthetic model replaces the Node implementation
-packages/node/src/att.ts	100644	5d4e240deb6f7b3ff966ad75378393110cc79542	rewritten	crates/note-desktop/src/ble/att.rs	Desktop adapter, shared session, storage, or synthetic model replaces the Node implementation
+packages/node/src/att.test.ts	100644	286de50aafe43a0641224149d03dbfee10f5c9e4	rewritten	crates/note-gatt/src/lib.rs	Desktop adapter, shared session, storage, or synthetic model replaces the Node implementation
+packages/node/src/att.ts	100644	5d4e240deb6f7b3ff966ad75378393110cc79542	rewritten	crates/note-gatt/src/lib.rs	Desktop adapter, shared session, storage, or synthetic model replaces the Node implementation
 packages/node/src/fake-note.ts	100644	e26c71359ac37c90d3553091ecc58ac66e471412	rewritten	crates/note-emulator/src/model.rs	Desktop adapter, shared session, storage, or synthetic model replaces the Node implementation
 packages/node/src/fake-wifi.ts	100644	f395f8a96ae65d8165fb081baed403957adff343	rewritten	crates/note-emulator/src/wifi.rs	Desktop adapter, shared session, storage, or synthetic model replaces the Node implementation
 packages/node/src/index.ts	100644	b14394864b910a73a51c37598a0e23ea3e5ce991	rewritten	crates/note-desktop/src/lib.rs	Desktop adapter, shared session, storage, or synthetic model replaces the Node implementation

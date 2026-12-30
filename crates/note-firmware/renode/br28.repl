@@ -31,3 +31,5 @@ cpu1: CPU.Pi32v2 @ sysbus
 sfr:
     Cpu: cpu
     Cpu1: cpu1
+radio:
+    Cpu: cpu

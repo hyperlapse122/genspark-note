@@ -4,11 +4,11 @@ use std::time::{Duration, Instant};
 
 use btleplug::api::{AddressType, Central, Peripheral as _};
 use btleplug::platform::{Adapter, Peripheral};
+use note_gatt::{Att, Channel};
 use note_sdk::NoteError;
 use tokio::runtime::Runtime;
 use tokio::time::timeout;
 
-use super::att::{Att, Channel};
 use super::{deadline, CLOSE, CONTROL};
 
 pub(super) struct Link {

@@ -55,7 +55,7 @@ and remaining failures are recorded separately in [verification](verification.md
 | Baseline test suite | Cases | Related Rust or native tests |
 | --- | ---: | --- |
 | `apps/emulator/src/emulator.test.ts` | 27 | `crates/note-emulator/tests/interop.rs`, `crates/note-testing/tests/bridge.rs` |
-| `packages/node/src/att.test.ts` | 4 | `crates/note-desktop/src/ble/att.rs` |
+| `packages/node/src/att.test.ts` | 4 | `crates/note-gatt/src/lib.rs` |
 | `packages/node/src/session.test.ts` | 40 | `crates/note-sdk/tests/recorder.rs` |
 | `packages/node/src/storage.test.ts` | 36 | `crates/note-sdk/src/storage/tests.rs` |
 | `packages/node/src/tcp.test.ts` | 4 | `crates/note-sdk/src/storage/tests.rs` |

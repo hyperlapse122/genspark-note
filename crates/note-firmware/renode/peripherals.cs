@@ -579,7 +579,7 @@ public class Br28Sfr : IDoubleWordPeripheral, IWordPeripheral, IBytePeripheral, 
                         eventEnabled: true,
                         autoUpdate: true
                     );
-                    mic.LimitReached += MicPeriod;
+                    mic.LimitReached += Cpu.Guarded(MicPeriod);
                 }
                 var code = (int)(v & 15) - 4;
                 var hz = code >= 0 && code < MicRates.Length ? MicRates[code] : 0;
@@ -1004,34 +1004,7 @@ public class Br28Sfr : IDoubleWordPeripheral, IWordPeripheral, IBytePeripheral, 
     private readonly IMachine machine;
 }
 
-// Radio register file. No radio is modelled: registers keep their value and one-shot requests finish at once, with no received signal.
-[AllowedTranslations(AllowedTranslation.ByteToDoubleWord | AllowedTranslation.WordToDoubleWord)]
-public class Br28Radio : IDoubleWordPeripheral, IKnownSize
-{
-    public long Size => 0x20000;
-
-    public void Reset()
-    {
-        Array.Clear(regs, 0, regs.Length);
-    }
-
-    public uint ReadDoubleWord(long o)
-    {
-        // 0xfc70 bit 2: the link clock is running again after a sleep.
-        return regs[o / 4] | (o == 0xfc70 ? 4u : 0);
-    }
-
-    public void WriteDoubleWord(long o, uint v)
-    {
-        // 0x12c: bit 0 asks the link clock to sleep, [2:1] = 2 says it does.
-        regs[o / 4] =
-            o == 0xfc00 ? v & 0xffff
-            : o == 0x12c ? (v & ~6u) | ((v & 1) != 0 ? 4u : 0)
-            : v;
-    }
-
-    private readonly uint[] regs = new uint[0x8000];
-}
+//RADIO
 
 // eMMC in sector mode with sparse contents, optionally kept in a host file.
 public class EmmcCard
