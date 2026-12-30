@@ -1,4 +1,6 @@
-use crate::{note_request_id, Device, NoteError as E, Recording, ScanResult, Session, Transport};
+use crate::{
+    note_request_id, Clock, Device, NoteError as E, Recording, ScanResult, Session, Transport,
+};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::fs;
@@ -42,6 +44,9 @@ struct State {
     wifi_port: Option<u16>,
     wifi_finished: bool,
     no_ble_after_wifi: bool,
+    refuse_wifi: bool,
+    /// Fail this many connections after Wi-Fi.
+    failed_connects: usize,
     restore_failed: bool,
     blocked_packet: Option<usize>,
     drop_body_once: Option<usize>,
@@ -70,6 +75,8 @@ impl Default for State {
             wifi_port: None,
             wifi_finished: false,
             no_ble_after_wifi: false,
+            refuse_wifi: false,
+            failed_connects: 0,
             restore_failed: false,
             blocked_packet: None,
             drop_body_once: None,
@@ -155,6 +162,10 @@ impl Transport for Radio {
     fn connect(&self, _: String) -> Result<u32, E> {
         let mut state = self.state.lock().unwrap();
         if state.wifi_finished && state.no_ble_after_wifi {
+            return Err(E::Disconnected);
+        }
+        if state.wifi_finished && state.failed_connects > 0 {
+            state.failed_connects -= 1;
             return Err(E::Disconnected);
         }
         state.connected = true;
@@ -305,6 +316,9 @@ impl Transport for Radio {
         assert_eq!(ssid, "Note-Emulator");
         assert_eq!(password, "note-emulator");
         self.disconnect();
+        if self.state.lock().unwrap().refuse_wifi {
+            return Err(E::Network);
+        }
         Ok(())
     }
 
@@ -320,9 +334,38 @@ impl Transport for Radio {
     }
 }
 
+/// Jumps over every pause that the session asks for.
+#[derive(Default)]
+struct SkippingClock(Mutex<Duration>);
+
+impl Clock for SkippingClock {
+    fn now(&self) -> Instant {
+        Instant::now() + *self.0.lock().unwrap()
+    }
+
+    fn sleep(&self, time: Duration) {
+        *self.0.lock().unwrap() += time;
+    }
+}
+
+struct RealClock;
+
+impl Clock for RealClock {}
+
 fn session(root: &TempDir, owner: &str, address: &str, radio: Arc<Radio>) -> Arc<Session> {
-    let session = Session::new(
+    session_on(Arc::new(RealClock), root, owner, address, radio)
+}
+
+fn session_on(
+    clock: Arc<dyn Clock>,
+    root: &TempDir,
+    owner: &str,
+    address: &str,
+    radio: Arc<Radio>,
+) -> Arc<Session> {
+    let session = Session::with_clock(
         radio,
+        clock,
         owner.into(),
         root.path().to_str().unwrap().into(),
         "0123456789abcdef".into(),
@@ -695,6 +738,42 @@ fn wifi_prefix_survives_a_failed_ble_return_and_isolated_retry() {
             "*APP#opusfile#0#19#0#0#0#",
         ]
     );
+}
+
+#[test]
+fn unused_wifi_waits_for_the_recorder_to_return_to_ble() {
+    let root = TempDir::new().unwrap();
+    let radio = Arc::new(Radio::default());
+    {
+        let mut state = radio.state.lock().unwrap();
+        state.wifi_port = Some(1);
+        state.refuse_wifi = true;
+        state.failed_connects = 12;
+    }
+    let clock = Arc::new(SkippingClock::default());
+    let session = session_on(clock, &root, "alice", TEST_ADDRESS, radio.clone());
+    let copy = session.download(recording(), true).unwrap();
+    assert_eq!(radio.state.lock().unwrap().failed_connects, 0);
+    assert_eq!(fs::read(copy.raw_path).unwrap(), source());
+}
+
+#[test]
+fn unused_wifi_gives_up_when_the_recorder_stays_away() {
+    let root = TempDir::new().unwrap();
+    let radio = Arc::new(Radio::default());
+    {
+        let mut state = radio.state.lock().unwrap();
+        state.wifi_port = Some(1);
+        state.refuse_wifi = true;
+        state.no_ble_after_wifi = true;
+    }
+    let clock = Arc::new(SkippingClock::default());
+    let session = session_on(clock.clone(), &root, "alice", TEST_ADDRESS, radio);
+    assert_eq!(
+        session.download(recording(), true).unwrap_err(),
+        E::Disconnected
+    );
+    assert!(*clock.0.lock().unwrap() < Duration::from_secs(120));
 }
 
 #[test]

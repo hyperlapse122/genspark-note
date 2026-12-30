@@ -484,7 +484,7 @@ impl Session {
         self.state().device = None;
     }
 
-    pub(crate) fn recover_link(&self) -> Result<(), E> {
+    pub(crate) fn recover_link(&self, patience: Duration) -> Result<(), E> {
         if self.state().connected {
             match self.storage_receive(10) {
                 Ok(_) | Err(E::Disconnected) => {}
@@ -496,7 +496,13 @@ impl Session {
         }
         self.transport.disconnect();
         self.lost();
-        self.open(false).map(|_| ())
+        let until = self.now() + patience;
+        loop {
+            match self.open(false) {
+                Err(E::NoReply | E::Disconnected) if self.now() < until => {}
+                result => return result.map(|_| ()),
+            }
+        }
     }
 
     fn finish(&self) -> Result<(), E> {

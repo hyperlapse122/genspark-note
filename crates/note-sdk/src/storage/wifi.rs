@@ -6,6 +6,9 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
 pub(super) const ABILITIES: u32 = (1 << 30) | (1 << 22);
+/// The recorder drops BLE while its network is on. It turns an unused network off after about
+/// 90 seconds and only then accepts BLE again.
+pub(super) const UNUSED_LIMIT: Duration = Duration::from_secs(90);
 const ON: &str = "*APP#wifi#1#";
 const OFF: &str = "*APP#wifi#0#";
 const CANCEL: &str = "*APP#filecmd#0#";

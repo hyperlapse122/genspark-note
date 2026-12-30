@@ -6,6 +6,7 @@ mod wire;
 
 use crate::{ImportResult, Inventory, NoteError as E, Recording, Session};
 use disk::Store;
+use std::time::Duration;
 use wire::Entry;
 
 #[uniffi::export]
@@ -64,15 +65,21 @@ impl Session {
             && import.offset() < file.size
             && self.device()?.abilities & wifi::ABILITIES == wifi::ABILITIES
         {
+            let before = import.offset();
             let transfer = wifi::transfer(self, sn, &mut import);
             match transfer {
                 Ok(()) => {
-                    let _ = self.recover_link();
+                    let _ = self.recover_link(Duration::ZERO);
                 }
                 Err(error @ (E::Busy | E::Cancelled)) => return Err(error),
                 Err(error) => {
+                    let patience = if import.offset() == before {
+                        wifi::UNUSED_LIMIT
+                    } else {
+                        Duration::ZERO
+                    };
                     // The file number can change during the AP handoff.
-                    let recovered = self.recover_link();
+                    let recovered = self.recover_link(patience);
                     self.check_cancelled()?;
                     if error == E::Io {
                         return Err(E::Io);

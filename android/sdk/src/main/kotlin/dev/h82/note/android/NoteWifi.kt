@@ -63,19 +63,17 @@ internal class NoteWifi(private val context: Context) {
             val next = Join(manager.boundNetworkForProcess)
             active = next
             holder = this
-            try {
-                manager.requestNetwork(request, next, 30_000)
-            } catch (_: SecurityException) {
-                releaseRouteLocked(next)
-                throw NoteException.Permission()
-            } catch (_: RuntimeException) {
-                releaseRouteLocked(next)
-                throw networkError()
-            }
             next
         }
         try {
-            join.ready.get(31, TimeUnit.SECONDS)
+            // Android scans once at the request, then not again for up to 18 seconds.
+            // The recorder's network must be on before that first scan.
+            try {
+                join.ready.get(NETWORK_START_SECONDS, TimeUnit.SECONDS)
+            } catch (_: TimeoutException) {
+                requestNetwork(request, join)
+            }
+            join.ready.get(JOIN_LIMIT_SECONDS + 1, TimeUnit.SECONDS)
             synchronized(routeLock) {
                 if (active !== join) throw networkError()
             }
@@ -88,6 +86,19 @@ internal class NoteWifi(private val context: Context) {
             synchronized(routeLock) { releaseRouteLocked(join) }
             Thread.currentThread().interrupt()
             throw NoteException.Cancelled()
+        }
+    }
+
+    private fun requestNetwork(request: NetworkRequest, join: Join) = synchronized(routeLock) {
+        if (active !== join) return@synchronized
+        try {
+            manager.requestNetwork(request, join, JOIN_LIMIT_SECONDS.toInt() * 1000)
+        } catch (_: SecurityException) {
+            releaseRouteLocked(join)
+            throw NoteException.Permission()
+        } catch (_: RuntimeException) {
+            releaseRouteLocked(join)
+            throw networkError()
         }
     }
 
@@ -124,6 +135,10 @@ internal class NoteWifi(private val context: Context) {
     }
 
     companion object {
+        private const val NETWORK_START_SECONDS = 3L
+
+        // Includes the time that the user takes to answer Android's prompt.
+        private const val JOIN_LIMIT_SECONDS = 60L
         private val routeLock = Any()
         private var holder: NoteWifi? = null
         private fun networkError() = NoteException.Network()
