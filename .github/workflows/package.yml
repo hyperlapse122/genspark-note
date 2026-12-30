@@ -68,7 +68,12 @@ jobs:
           script: scripts/test-android-bridge.sh
 
   credentials:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hyperlapse122/genspark-note'
+    # Pull requests from forks and Dependabot get no secrets, so they skip this job.
+    if: >-
+      github.repository == 'hyperlapse122/genspark-note' && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     environment: device-credentials
     steps:

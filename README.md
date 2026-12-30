@@ -52,7 +52,7 @@ python3 scripts/check-migration.py
 python3 scripts/check-pack.py source
 ```
 
-The default tests use synthetic inputs. The protected main-only credential test is excluded. The [Android](docs/android.md) and [Apple](docs/apple.md) guides list the extra targets and toolchains. Run `scripts/android.sh` or `scripts/apple.sh all` on a compatible host, then `python3 scripts/check-pack.py android` or `python3 scripts/check-pack.py apple`. Both scripts generate Kotlin and Swift with the workspace's UniFFI 0.33.0 generator. Consumers of the staged packages need no Rust or binding generator.
+The default tests use synthetic inputs. The credential test needs the owner's keys and runs only in CI, on `main` and on pull requests from this repository. The [Android](docs/android.md) and [Apple](docs/apple.md) guides list the extra targets and toolchains. Run `scripts/android.sh` or `scripts/apple.sh all` on a compatible host, then `python3 scripts/check-pack.py android` or `python3 scripts/check-pack.py apple`. Both scripts generate Kotlin and Swift with the workspace's UniFFI 0.33.0 generator. Consumers of the staged packages need no Rust or binding generator.
 
 ## Migrate from the JavaScript packages
 
