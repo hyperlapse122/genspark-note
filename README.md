@@ -1,5 +1,8 @@
 # Genspark Note
 
+> [!IMPORTANT]
+> All code from this repository has moved to [hyperlapse122/recorders](https://github.com/hyperlapse122/recorders). This repository is archived.
+
 Genspark Note is an unofficial SDK for the Genspark SecondBrain Note recorder, for Kotlin, Swift, and Rust. It connects over Bluetooth LE, controls recordings, streams live audio, and imports and verifies local copies over Bluetooth or the recorder's Wi-Fi network. Genspark does not endorse or support this project.
 
 ## Install the SDK
